@@ -1,14 +1,26 @@
 import { Link, Stack } from 'expo-router';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Compass } from 'lucide-react-native';
+
+import { AppText, Button } from '@/components/ui';
+import { colors, radii, spacing } from '@/lib/theme';
 
 export default function NotFoundScreen() {
   return (
     <>
-      <Stack.Screen options={{ title: 'Oops!' }} />
+      <Stack.Screen options={{ title: 'Not found' }} />
       <View style={styles.container}>
-        <Text style={styles.text}>This screen doesn't exist.</Text>
-        <Link href="/" style={styles.link}>
-          <Text>Go to home screen!</Text>
+        <View style={styles.iconWrap}>
+          <Compass size={26} color={colors.primary} />
+        </View>
+        <AppText variant="title" center>
+          This screen does not exist
+        </AppText>
+        <AppText variant="body" tone="muted" center>
+          The route may have moved or is not part of the M0 foundation.
+        </AppText>
+        <Link href="/" asChild>
+          <Button label="Back to home" variant="secondary" fullWidth={false} />
         </Link>
       </View>
     </>
@@ -20,14 +32,17 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 20,
+    gap: spacing.md,
+    padding: spacing.xl,
+    backgroundColor: colors.background,
   },
-  text: {
-    fontSize: 20,
-    fontWeight: 600,
-  },
-  link: {
-    marginTop: 15,
-    paddingVertical: 15,
+  iconWrap: {
+    width: 56,
+    height: 56,
+    borderRadius: radii.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.primarySoft,
+    marginBottom: spacing.xs,
   },
 });

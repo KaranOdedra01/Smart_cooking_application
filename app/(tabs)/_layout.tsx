@@ -1,14 +1,38 @@
 import { Tabs } from 'expo-router';
-import { Home } from 'lucide-react-native';
+import { Home, Layers3 } from 'lucide-react-native';
+
+import { colors } from '@/lib/theme';
 
 export default function TabLayout() {
   return (
-    <Tabs>
+    <Tabs
+      screenOptions={{
+        headerShown: false,
+        tabBarActiveTintColor: colors.primary,
+        tabBarInactiveTintColor: colors.inkSubtle,
+        tabBarStyle: {
+          backgroundColor: colors.surface,
+          borderTopColor: colors.border,
+          paddingTop: 6,
+        },
+        tabBarLabelStyle: {
+          fontSize: 11,
+          fontWeight: '600',
+        },
+      }}
+    >
       <Tabs.Screen
         name="index"
         options={{
           title: 'Home',
           tabBarIcon: ({ color, size }) => <Home color={color} size={size} />,
+        }}
+      />
+      <Tabs.Screen
+        name="platform"
+        options={{
+          title: 'Platform',
+          tabBarIcon: ({ color, size }) => <Layers3 color={color} size={size} />,
         }}
       />
     </Tabs>

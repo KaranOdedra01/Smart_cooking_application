@@ -1,0 +1,273 @@
+# Architecture
+
+Status: approved v2, updated with the four M0 clarifications. M0 implements only the
+foundation; later sections describe committed design, not shipped features.
+
+## 1. Business model
+
+Residents of a housing society book cooks from a shared cook network. A cook visits an
+individual household and cooks in that household's own kitchen. The household supplies
+groceries, kitchen, utensils and instructions; the cook supplies labour.
+
+Explicit non-goals: no common kitchen, no centralised food preparation, no grocery
+delivery, no payments in the MVP, no AI features, no continuous GPS tracking.
+
+## 2. Technology stack
+
+- Mobile: React Native, Expo, TypeScript, Expo Router.
+- Backend: Node.js, Express, TypeScript, Mongoose.
+- Database: MongoDB Atlas.
+- Auth: JWT access token plus rotating refresh token.
+- Packaging: Bun workspaces.
+- Scheduling: pure TypeScript package, independent of Express and Mongoose.
+- Notifications: transactional outbox plus Expo Push.
+- Deployment: one API process and one worker process from the same backend image.
+
+## 3. System shape
+
+```
+Android app (Expo Router)
+        │ HTTPS REST + JWT
+        ▼
+Express API (/api/v1)
+   ├── MongoDB Atlas (source of truth)
+   ├── Object storage (verification documents)
+   ├── Expo Push → FCM
+   └── transactional outbox
+             │
+             ▼
+        Worker process
+        ├── outbox dispatcher
+        ├── recurrence materialiser
+        ├── reminder scheduler
+        ├── backup-offer dispatcher
+        └── guard reconciler
+
+packages/scheduling — pure engine
+packages/contracts  — shared schemas and types
+```
+
+Modular monolith is intentional. The scheduling engine is a separate package, not a
+separate service. The API and worker share code but run as independent processes.
+
+## 4. Roles and access
+
+- **Resident**: own unit, own bookings, own reviews and notifications.
+- **Cook**: global identity plus per-society membership, availability, offers, and
+  assigned occurrences.
+- **Society admin**: one society only; verifies cooks, manages residents, configures
+  rules, monitors conflicts, and reviews audit logs.
+
+Every society-scoped API operation validates an active membership and role for that
+society. Cross-society resource IDs return 404 to avoid enumeration.
+
+## 5. Data isolation
+
+### Globally scoped
+
+- `users`
+- `sessions`
+- `deviceTokens`
+- `cookProfiles` (global identity and verification)
+- `skills`
+- `cookSkills`
+
+### Society-scoped
+
+- `societies` (root)
+- society config
+- `towers`, `units`, `societyZones`
+- `travelEstimates`
+- `residentProfiles`
+- `cookSocietyMemberships`
+- `availabilityRules`, `availabilityExceptions`, `timeOff`
+- `bookings`, `bookingOccurrences`
+- `materialisationFailures`
+- `backupRequests`
+- `reviews`
+- `auditLogs`
+- `societyAnnouncements`
+
+### System-internal, global
+
+- `scheduleGuards` — must span societies to prevent a cook double-booking across them.
+- `bookingHolds` — same reason.
+- `outboxEvents`
+- `idempotencyKeys` (user-scoped)
+
+`scheduleGuards` and `bookingHolds` are never exposed through an API. They include
+`societyId` on their payload for diagnostics and auditing.
+
+## 6. Booking model
+
+- `Booking` is the series and stores instructions, duration, recurrence, and an optional
+  `preferredCookId`.
+- `BookingOccurrence` is the schedulable unit and owns the authoritative `cookId`.
+- Different occurrences of one series may have different cooks.
+- `preferredCookId` never guarantees assignment; it only influences scoring.
+- Every occurrence is validated independently on creation, materialisation, reschedule,
+  backup acceptance, and admin reassignment.
+- `occurrenceKey = seriesId + "|" + scheduledAt ISO` is unique and makes insertion
+  idempotent.
+
+## 7. Scheduling engine
+
+The engine is pure: inputs are DTOs, the clock is injected, and outputs are decisions.
+It never writes to MongoDB.
+
+### Hard constraints
+
+1. Cook active, verified, and a member of the society.
+2. All required skills at or above the configured proficiency.
+3. Entire booking inside availability windows, excluding breaks and unavailable
+   exceptions.
+4. No approved time off.
+5. Lead time and maximum advance window respected.
+6. Duration within configured bounds.
+7. Daily and weekly minute caps respected.
+8. Maximum consecutive minutes respected.
+9. Maximum households per day respected.
+10. No overlap with authoritative occurrences.
+11. Directional travel feasible before and after every adjacent occurrence.
+12. MVP: no same-day cross-society assignment unless a conservative inter-society travel
+    estimate exists.
+
+### Scoring
+
+Only valid candidates are scored. Default weights (society-configurable): skill 25,
+travel 20, workload 15, rating 15, availability fit 10, reliability 10, fairness 5.
+Preferences are a normalised bonus. Deterministic tie-breaks make results reproducible.
+
+## 8. Concurrency and transaction design
+
+One `scheduleGuards` document per cook per UTC day:
+
+```
+{ cookId, dayKey, version, busy: [{ occurrenceId, societyId, unitId, zoneId, startAt, endAt }] }
+```
+
+An occurrence is recorded in every UTC day it touches. A candidate locks every day
+touched by `[start − maxTravelMinutes, end + maxTravelMinutes]`.
+
+Commit pseudo-flow:
+
+1. Start a MongoDB transaction with `snapshot` reads and `majority` writes.
+2. Revalidate membership, skills, availability, time off, and workload from the latest
+   documents.
+3. For each touched day:
+   - Ensure the guard exists **before** the booking transaction. Guard creation is
+     idempotent and is retried outside any aborted transaction. M0 clarification: never
+     rely on recovering from a duplicate-key error inside an aborted transaction.
+   - Read the guard and validate interval and travel conflicts.
+   - Update with `{ _id, version }` matched and `version + 1`; a mismatch is a write
+     conflict and retries the whole callback.
+4. Re-read authoritative occurrences overlapping the candidate range and revalidate both
+   cooking-time overlap and directional travel feasibility.
+5. Insert the occurrence with its deterministic key.
+6. Consume a hold only if `expiresAt > server now`.
+7. Write outbox events.
+8. Commit with bounded retries (5 attempts, 3-second deadline, jittered backoff).
+
+A losing transaction receives a write conflict and re-enters with a fresh snapshot, so
+guard validation always sees the latest document state. Guards are an accelerator;
+occurrences remain authoritative and a reconciler repairs drift.
+
+## 9. Recurring bookings
+
+- A short transaction creates the series and the first occurrence only.
+- The worker materialises future occurrences in bounded batches: 14-day chunks, max 25
+  occurrences per run, one short transaction per occurrence.
+- The horizon is rolling: 60 days ahead by default.
+- `seriesVersion`/generation guards prevent an outdated worker from materialising with
+  obsolete rules. The worker reads the current series version, writes occurrences tagged
+  with that generation, and discards results if the version changed while processing.
+- Failed dates are recorded in `materialisationFailures` and reported to the resident and
+  admin. They are never silently dropped.
+- Deterministic `occurrenceKey` makes materialisation idempotent across retries and
+  crashes.
+- Edits support this occurrence, this and future, or the entire series.
+
+## 10. Travel estimation
+
+- `units.zoneId` maps households to zones.
+- `travelEstimates` stores directional `(societyId, fromZoneId, toZoneId) → minutes`.
+- Effective travel = estimate + configurable safety buffer.
+- Resolution order: same unit reset → unit estimate → zone estimate → conservative
+  fallback.
+- Missing information is never zero. The fallback uses the maximum of the configured
+  default and a conservative zone default, plus buffer, and carries a
+  `TRAVEL_FALLBACK_USED` warning.
+- MVP blocks same-day cross-society assignments unless an explicit conservative
+  inter-society estimate exists.
+
+## 11. Holds
+
+- Holds have `expiresAt` and an `active | consumed | expired | released` status.
+- Every read and acceptance compares `expiresAt` with the injected server clock.
+- TTL indexes are cleanup only and never the correctness mechanism.
+- Accepting a hold revalidates availability, skills, travel, workload, and guards.
+- Default lifetime is five minutes.
+
+## 12. Admin overrides
+
+Allowed operational exceptions:
+
+- Assign a different fully valid cook.
+- Adjust duration within configured bounds and revalidate.
+- Cancel, complete, mark no-show, or reopen an occurrence.
+- Waive a cancellation policy flag.
+- Release or recreate a hold.
+- Block cook time (can cascade cancellations, never creates overlap).
+- Resolve materialisation failures with a valid alternative.
+
+Never allowed: overlapping appointments, insufficient travel, outside availability,
+missing skills, hard workload breaches, cross-society access, or bookings in the past.
+Admin scheduling actions use the same commit primitive as normal bookings. Every override
+requires `admin.override`, a non-empty reason, and an audit record with actor, before,
+after, request ID, and timestamp.
+
+## 13. Notifications
+
+Business writes and outbox events share one MongoDB transaction. The worker claims
+events, renders templates, sends through Expo Push or in-app rows, checks receipts, and
+retries with backoff. Dedupe keys prevent duplicate reminders. Quiet hours are
+configurable and bypassed for urgent cancellations and backup offers.
+
+## 14. Security
+
+- Access JWT: 15 minutes, held in memory.
+- Refresh token: opaque, hashed in `sessions`, rotated, reuse revokes the family.
+- Mobile tokens in `expo-secure-store`.
+- Passwords hashed with Argon2id (bcrypt cost 12 fallback).
+- Zod validation, Helmet, strict CORS, rate limits, idempotency keys, private document
+  storage with signed URLs, PII-redacted logs, and Atlas least-privilege access.
+- Production rejects local MongoDB URIs.
+
+## 15. Testing and deployment
+
+Tests cover engine constraints, property-based non-overlap, concurrent booking races,
+recurrence idempotency, midnight boundaries, timezone/DST transitions, travel conflicts,
+expired holds, and society isolation. Mobile E2E uses Maestro on Android.
+
+Deployment uses an API process and a worker process from one image, MongoDB Atlas, and
+object storage. Android releases use EAS Build and staged Play Store rollout. Redis, SMS
+OTP, paid mapping, advanced analytics, and payments are deferred.
+
+## 16. MVP scope
+
+One launch society with multi-society schema. Email/password auth, roles, cook
+verification, availability, travel-aware booking, occurrence assignment, weekly series,
+bounded materialisation, cancellation with backup offers, in-app and push notifications,
+admin console, and audit logs. The end-to-end booking workflow is the priority.
+
+## 17. M0 clarifications (final)
+
+1. **Guard initialisation** happens safely before booking transactions. Guard creation is
+   idempotent and retried outside an aborted transaction; duplicate-key recovery is never
+   assumed inside an aborted MongoDB transaction.
+2. **Cross-society travel** is blocked for same-day assignments unless an explicit
+   conservative inter-society estimate exists.
+3. **Series generation protection** prevents outdated recurrence workers from creating
+   occurrences with obsolete rules.
+4. **Final occurrence validation** checks both cooking-time overlap and directional travel
+   feasibility against authoritative occurrences, not only guards.

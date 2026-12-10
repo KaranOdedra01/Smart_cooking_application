@@ -33,6 +33,16 @@ bun-error.*
 # local env files
 .env*.local
 .env
+server/.env
+server/.env.*
+!server/.env.example
+!*.env.example
+
+# build and test output
+server/dist/
+packages/*/dist/
+coverage/
+.eslintcache
 
 # typescript
 *.tsbuildinfo

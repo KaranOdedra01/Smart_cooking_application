@@ -1,12 +1,32 @@
 {
-  "name": "ideavo-expo-template",
-  "main": "expo-router/entry",
-  "version": "1.0.0",
+  "name": "smart-shared-cook-platform",
+  "version": "0.1.0",
   "private": true,
+  "main": "expo-router/entry",
+  "workspaces": [
+    "server",
+    "packages/*"
+  ],
   "scripts": {
     "dev": "EXPO_NO_TELEMETRY=1 expo start --tunnel --port 4000",
+    "start": "EXPO_NO_TELEMETRY=1 expo start",
+    "android": "EXPO_NO_TELEMETRY=1 expo start --android",
+    "web": "EXPO_NO_TELEMETRY=1 expo start --web",
     "build:web": "expo export --platform web",
-    "typecheck": "tsc --noEmit"
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "tsc --noEmit",
+    "typecheck:server": "bun run --filter @smartcook/server typecheck",
+    "typecheck:packages": "bun run --filter @smartcook/contracts typecheck && bun run --filter @smartcook/scheduling typecheck",
+    "typecheck:all": "bun run typecheck && bun run typecheck:server && bun run typecheck:packages",
+    "test": "vitest run",
+    "test:server": "bun run --filter @smartcook/server test",
+    "test:all": "bun run test && bun run test:server",
+    "server:dev": "bun run --filter @smartcook/server dev",
+    "server:start": "bun run --filter @smartcook/server start",
+    "worker:dev": "bun run --filter @smartcook/server worker:dev"
   },
   "dependencies": {
     "@expo/metro-runtime": "~6.1.2",
@@ -45,7 +65,15 @@
   },
   "devDependencies": {
     "@babel/core": "^7.25.2",
+    "@eslint/js": "^9.39.1",
+    "@types/node": "^24.10.1",
     "@types/react": "~19.1.10",
-    "typescript": "~5.9.2"
+    "eslint": "^9.39.1",
+    "eslint-config-prettier": "^10.1.8",
+    "globals": "^16.5.0",
+    "prettier": "^3.6.2",
+    "typescript": "~5.9.2",
+    "typescript-eslint": "^8.47.0",
+    "vitest": "^3.2.4"
   }
 }

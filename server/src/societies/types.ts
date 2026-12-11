@@ -1,4 +1,4 @@
-import type { MembershipRole, MembershipStatus, SocietyStatus } from '../models';
+import type { InvitationStatus, MembershipRole, MembershipStatus, SocietyStatus } from '../models';
 
 export interface SocietySummary {
   id: string;
@@ -50,6 +50,7 @@ export interface InvitationView {
   societyId: string;
   normalizedEmail: string;
   intendedRole: MembershipRole;
+  status: InvitationStatus;
   expiresAt: string;
   acceptedAt: string | null;
   revokedAt: string | null;

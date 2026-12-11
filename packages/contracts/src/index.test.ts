@@ -52,6 +52,7 @@ const invitation = {
   societyId: society.id,
   normalizedEmail: 'new@example.com',
   intendedRole: 'cook' as const,
+  status: 'pending' as const,
   expiresAt: '2026-01-08T00:00:00.000Z',
   acceptedAt: null,
   revokedAt: null,

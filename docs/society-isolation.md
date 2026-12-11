@@ -70,7 +70,7 @@ No endpoint grants access based on the stored pointer alone.
 
 ## 5. Invitation isolation
 
-- Only an `admin` of the society may create or revoke invitations.
+- Only an `admin` of the society may create, list or revoke invitations.
 - Invitations are bound to a normalized email and an intended role.
 - A user may not invite their own email.
 - Only an admin may issue an `admin` invitation; a non-admin gets
@@ -79,6 +79,10 @@ No endpoint grants access based on the stored pointer alone.
   mismatch returns `403 INVITATION_EMAIL_MISMATCH`.
 - Tokens are stored only as an HMAC-SHA256 digest (`tokenHash`, `select: false`). The raw
   token is never persisted or logged.
+- `GET /api/v1/societies/:societyId/invitations` is admin-only and supports an optional
+  `status=pending|accepted|revoked|expired` filter. It never selects or serializes the
+  `tokenHash` and never returns a raw token; `developmentToken` is only present on the
+  create response outside production.
 
 See [`society-provisioning.md`](society-provisioning.md) for the bootstrap and invitation
 operational procedure.

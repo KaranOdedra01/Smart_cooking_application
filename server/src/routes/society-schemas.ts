@@ -71,6 +71,10 @@ export const removeMembershipSchema = z
   .object({ reason: z.string().trim().max(500).optional() })
   .strict();
 
+export const listInvitationsQuerySchema = z
+  .object({ status: z.enum(['pending', 'accepted', 'revoked', 'expired']).optional() })
+  .strict();
+
 export const societyStatusSchemaBody = z
   .object({ status: societyStatusSchema, reason: z.string().trim().max(500).optional() })
   .strict();
@@ -81,4 +85,5 @@ export type InviteMemberRequest = z.infer<typeof inviteMemberSchema>;
 export type AcceptInvitationRequest = z.infer<typeof acceptInvitationSchema>;
 export type UpdateMembershipRequest = z.infer<typeof updateMembershipSchema>;
 export type RemoveMembershipRequest = z.infer<typeof removeMembershipSchema>;
+export type ListInvitationsQuery = z.infer<typeof listInvitationsQuerySchema>;
 export type SocietyStatusRequest = z.infer<typeof societyStatusSchemaBody>;

@@ -363,3 +363,36 @@ Implemented in M1.2, without starting mobile society screens, booking or schedul
 
 Deferred beyond M1.2: mobile society administration screens, password reset, email
 verification, MFA, booking, scheduling and payments.
+
+## 20. M1.3 mobile society management
+
+Implemented incrementally. Workstreams A–D (shared types, guard consolidation, contract
+tests, server invitation listing and the mobile data layer) are complete; society screens
+are still pending.
+
+- **Shared contracts.** The mobile app depends on `@smartcook/contracts` via a workspace
+  dependency. `MembershipStatus` and `MembershipSummary` are type-only re-exports so the
+  mobile bundle gains no runtime coupling, and `removed` is now part of the mobile status
+  union. Contract schemas are covered by direct tests.
+- **Single role guard.** The legacy header-based `requireSocietyRole`/`requireRole` in
+  `middleware/authenticate.ts` were removed. `createResolveSocietyContext` +
+  `requireSocietyRole` in `middleware/society-context.ts` is the only society authorization
+  path, used by every production society route. A suspended membership now consistently
+  returns `403 MEMBERSHIP_NOT_ACTIVE` instead of the legacy `404`.
+- **Invitation listing.** `GET /societies/:societyId/invitations` is admin-only, resolves
+  the society from the route param through the canonical context guard, and supports an
+  optional `status` filter. It never returns `tokenHash` or a raw token.
+- **Mobile request layer.** `lib/api/client.ts` supports `GET`, `POST`, `PATCH` and
+  `DELETE` plus custom headers. `lib/api/authed-request.ts` attaches the current access
+  token and, on a single `401`, delegates to the existing epoch-guarded `refreshSession`
+  before retrying exactly once. The retry is not re-wrapped, so a rejected token cannot
+  loop, and no second refresh mechanism exists.
+- **Society client and cache.** `lib/api/society-api.ts` builds requests from
+  `SOCIETY_ROUTES`, stripping the version prefix that the configured base URL already
+  contains. `features/society/query-keys.ts` namespaces every key by the authenticated user
+  and, where relevant, the society id; tokens never appear in keys. Mutations invalidate
+  only the affected user/society scope, and selecting an active society writes the new
+  active payload before invalidating.
+- **Cache isolation.** `lib/query/auth-cache.ts` derives a cache scope from auth status and
+  user id; `useAuthCacheScope` clears the React Query cache whenever the identity changes
+  (logout, session loss or account switch), so cached data cannot leak between users.

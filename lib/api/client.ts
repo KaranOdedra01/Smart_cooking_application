@@ -72,18 +72,26 @@ function toApiError(error: unknown): ApiError {
   });
 }
 
-export async function apiRequest<T>(params: {
-  method: 'GET' | 'POST';
+export type HttpMethod = 'GET' | 'POST' | 'PATCH' | 'DELETE';
+
+export interface ApiRequestParams {
+  method: HttpMethod;
   path: string;
   body?: unknown;
   accessToken?: string;
-}): Promise<T> {
+  headers?: Record<string, string>;
+}
+
+export async function apiRequest<T>(params: ApiRequestParams): Promise<T> {
   try {
     const response = await http.request<T>({
       method: params.method,
       url: apiUrl(params.path),
       data: params.body,
-      headers: params.accessToken ? { Authorization: `Bearer ${params.accessToken}` } : undefined,
+      headers: {
+        ...params.headers,
+        ...(params.accessToken ? { Authorization: `Bearer ${params.accessToken}` } : {}),
+      },
     });
     return response.data;
   } catch (error) {

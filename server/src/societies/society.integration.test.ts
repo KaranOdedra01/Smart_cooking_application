@@ -676,6 +676,117 @@ describe('invitations', () => {
 
     await expect(addMembership(user.userId, societyId, 'cook')).rejects.toThrow();
   });
+
+  it('lets only an admin list invitations and never exposes token material', async () => {
+    const { societyId, admin } = await seedSociety();
+    const resident = await createUser('lister-resident@example.com');
+    await addMembership(resident.userId, societyId, 'resident');
+    const cook = await createUser('lister-cook@example.com');
+    await addMembership(cook.userId, societyId, 'cook');
+
+    const created = await request(app)
+      .post(`/api/v1/societies/${societyId}/invitations`)
+      .set('Authorization', authHeader(admin.accessToken))
+      .send({ email: 'invitee@example.com', intendedRole: 'resident' });
+    expect(created.status).toBe(201);
+    expect(created.body.invitation.developmentToken).toBeTruthy();
+
+    const stored = await Invitation.findOne({ societyId }).select('+tokenHash');
+    const tokenHash = stored?.tokenHash as string;
+    expect(tokenHash).toMatch(/^[a-f0-9]{64}$/);
+
+    for (const actor of [resident, cook]) {
+      const forbidden = await request(app)
+        .get(`/api/v1/societies/${societyId}/invitations`)
+        .set('Authorization', authHeader(actor.accessToken));
+      expect(forbidden.status).toBe(403);
+    }
+
+    const listed = await request(app)
+      .get(`/api/v1/societies/${societyId}/invitations`)
+      .set('Authorization', authHeader(admin.accessToken));
+
+    expect(listed.status).toBe(200);
+    expect(listed.body.invitations).toHaveLength(1);
+    const invitation = listed.body.invitations[0];
+    expect(invitation).toMatchObject({
+      normalizedEmail: 'invitee@example.com',
+      intendedRole: 'resident',
+      status: 'pending',
+    });
+    expect(invitation).not.toHaveProperty('tokenHash');
+    expect(invitation).not.toHaveProperty('token');
+    expect(invitation).not.toHaveProperty('developmentToken');
+
+    const serialized = JSON.stringify(listed.body);
+    expect(serialized).not.toContain(tokenHash);
+    expect(serialized).not.toContain(created.body.invitation.developmentToken);
+  });
+
+  it('reports invitation lifecycle statuses and filters by status', async () => {
+    const { societyId, admin } = await seedSociety();
+    const now = Date.now();
+    const base = {
+      societyId,
+      normalizedEmail: 'someone@example.com',
+      intendedRole: 'resident' as const,
+      tokenHash: 'a'.repeat(64),
+      invitedBy: admin.userId,
+    };
+
+    await Invitation.create([
+      { ...base, tokenHash: 'a'.repeat(64), expiresAt: new Date(now + 3_600_000) },
+      {
+        ...base,
+        tokenHash: 'b'.repeat(64),
+        expiresAt: new Date(now + 3_600_000),
+        acceptedAt: new Date(now),
+      },
+      {
+        ...base,
+        tokenHash: 'c'.repeat(64),
+        expiresAt: new Date(now + 3_600_000),
+        revokedAt: new Date(now),
+      },
+      { ...base, tokenHash: 'd'.repeat(64), expiresAt: new Date(now - 1_000) },
+    ]);
+
+    const all = await request(app)
+      .get(`/api/v1/societies/${societyId}/invitations`)
+      .set('Authorization', authHeader(admin.accessToken));
+    expect(all.status).toBe(200);
+    const statuses = (all.body.invitations as Array<{ status: string }>)
+      .map((entry) => entry.status)
+      .sort();
+    expect(statuses).toEqual(['accepted', 'expired', 'pending', 'revoked']);
+
+    for (const status of ['pending', 'accepted', 'revoked', 'expired'] as const) {
+      const filtered = await request(app)
+        .get(`/api/v1/societies/${societyId}/invitations?status=${status}`)
+        .set('Authorization', authHeader(admin.accessToken));
+      expect(filtered.status).toBe(200);
+      expect(filtered.body.invitations).toHaveLength(1);
+      expect(filtered.body.invitations[0].status).toBe(status);
+    }
+
+    const invalid = await request(app)
+      .get(`/api/v1/societies/${societyId}/invitations?status=unknown`)
+      .set('Authorization', authHeader(admin.accessToken));
+    expect(invalid.status).toBe(400);
+    expect(invalid.body.error.code).toBe('VALIDATION_ERROR');
+  });
+
+  it('returns 404 when an admin lists invitations for a foreign society', async () => {
+    const first = await seedSociety();
+    const second = await seedSociety();
+
+    const response = await request(app)
+      .get(`/api/v1/societies/${second.societyId}/invitations`)
+      .set('Authorization', authHeader(first.admin.accessToken));
+
+    expect(response.status).toBe(404);
+    expect(response.body.error.code).toBe('SOCIETY_NOT_FOUND');
+  });
 });
 
 async function signInFresh(userId: string): Promise<string> {

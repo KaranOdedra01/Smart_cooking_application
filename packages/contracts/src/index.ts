@@ -134,11 +134,15 @@ export const societyListPayloadSchema = z.object({
 });
 export type SocietyListPayload = z.infer<typeof societyListPayloadSchema>;
 
+export const invitationStatusSchema = z.enum(['pending', 'accepted', 'revoked', 'expired']);
+export type InvitationStatus = z.infer<typeof invitationStatusSchema>;
+
 export const invitationSchema = z.object({
   id: z.string(),
   societyId: z.string(),
   normalizedEmail: z.string(),
   intendedRole: roleSchema,
+  status: invitationStatusSchema,
   expiresAt: z.string(),
   acceptedAt: z.string().nullable(),
   revokedAt: z.string().nullable(),

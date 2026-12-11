@@ -16,6 +16,7 @@ import {
   getActiveSociety,
   getSocietyDetail,
   inviteMember,
+  listInvitations,
   listMemberships,
   listUserSocieties,
   removeMembership,
@@ -26,6 +27,7 @@ import {
 import { societyNotFoundError } from '../societies/errors';
 import { getMe } from '../auth/service';
 import { normalizeEmail } from '../auth/normalize';
+import { HttpError } from '../lib/http-error';
 
 function requireParam(value: string | string[] | undefined): string {
   if (typeof value !== 'string' || value.length === 0) {
@@ -37,6 +39,7 @@ import {
   acceptInvitationSchema,
   bootstrapSchema,
   inviteMemberSchema,
+  listInvitationsQuerySchema,
   removeMembershipSchema,
   selectActiveSocietySchema,
   updateMembershipSchema,
@@ -129,6 +132,27 @@ export function createSocietyRouter({
     async (request, response) => {
       const memberships = await listMemberships(request.society!);
       response.status(200).json({ memberships });
+    },
+  );
+
+  router.get(
+    '/:societyId/invitations',
+    authenticate,
+    resolveFromParams,
+    requireSocietyRole('admin'),
+    async (request, response) => {
+      const parsed = listInvitationsQuerySchema.safeParse(request.query);
+      if (!parsed.success) {
+        throw new HttpError(400, 'VALIDATION_ERROR', 'Query parameters are invalid', {
+          issues: parsed.error.issues.map((issue) => ({
+            path: issue.path.join('.'),
+            message: issue.message,
+            code: issue.code,
+          })),
+        });
+      }
+      const invitations = await listInvitations(request.society!, { status: parsed.data.status });
+      response.status(200).json({ invitations });
     },
   );
 

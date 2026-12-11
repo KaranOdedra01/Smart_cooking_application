@@ -12,6 +12,7 @@ import {
   SocietyMembership,
   User,
   normalizeSocietyName,
+  type InvitationStatus,
   type MembershipRole,
   type MembershipStatus,
   type SocietyDocument,
@@ -264,6 +265,7 @@ export async function inviteMember(
     societyId: String(invitation.societyId),
     normalizedEmail: invitation.normalizedEmail,
     intendedRole: invitation.intendedRole,
+    status: 'pending',
     expiresAt: invitation.expiresAt.toISOString(),
     acceptedAt: null,
     revokedAt: null,
@@ -275,6 +277,76 @@ export async function inviteMember(
   }
 
   return view;
+}
+
+function invitationStatusFrom(
+  invitation: { acceptedAt: Date | null; revokedAt: Date | null; expiresAt: Date },
+  now: Date,
+): InvitationStatus {
+  if (invitation.acceptedAt) {
+    return 'accepted';
+  }
+  if (invitation.revokedAt) {
+    return 'revoked';
+  }
+  if (invitation.expiresAt.getTime() <= now.getTime()) {
+    return 'expired';
+  }
+  return 'pending';
+}
+
+function serializeInvitation(
+  invitation: {
+    _id: unknown;
+    societyId: unknown;
+    normalizedEmail: string;
+    intendedRole: MembershipRole;
+    expiresAt: Date;
+    acceptedAt?: Date | null;
+    revokedAt?: Date | null;
+    createdAt?: Date;
+  },
+  now: Date,
+): InvitationView {
+  return {
+    id: String(invitation._id),
+    societyId: String(invitation.societyId),
+    normalizedEmail: invitation.normalizedEmail,
+    intendedRole: invitation.intendedRole,
+    status: invitationStatusFrom(
+      {
+        acceptedAt: invitation.acceptedAt ?? null,
+        revokedAt: invitation.revokedAt ?? null,
+        expiresAt: invitation.expiresAt,
+      },
+      now,
+    ),
+    expiresAt: invitation.expiresAt.toISOString(),
+    acceptedAt: invitation.acceptedAt ? invitation.acceptedAt.toISOString() : null,
+    revokedAt: invitation.revokedAt ? invitation.revokedAt.toISOString() : null,
+    createdAt: (invitation.createdAt ?? now).toISOString(),
+  };
+}
+
+/**
+ * Admin-only listing of a society's invitations. The token hash is never
+ * selected or serialized, and raw tokens are only ever returned once at
+ * creation time in development mode.
+ */
+export async function listInvitations(
+  context: SocietyContext,
+  options?: { status?: InvitationStatus; now?: Date },
+): Promise<InvitationView[]> {
+  const now = options?.now ?? new Date();
+  const invitations = await Invitation.find({ societyId: context.societyId })
+    .sort({ createdAt: -1 })
+    .lean();
+
+  const views = invitations.map((invitation) => serializeInvitation(invitation, now));
+  if (!options?.status) {
+    return views;
+  }
+  return views.filter((invitation) => invitation.status === options.status);
 }
 
 export async function revokeInvitation(

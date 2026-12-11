@@ -25,3 +25,41 @@ export function setActiveSociety(
 ): void {
   queryClient.setQueryData(societyKeys.active(userId), payload);
 }
+
+/**
+ * Drops all cached data for a society the user is no longer viewing. Called
+ * when the active society changes so stale detail data from the previous
+ * society cannot resurface.
+ */
+export function removeSocietyDetail(
+  queryClient: QueryClient,
+  userId: string,
+  societyId: string,
+): void {
+  queryClient.removeQueries({ queryKey: societyKeys.detail(userId, societyId) });
+}
+
+/**
+ * Applies the result of a successful active-society switch: writes the new
+ * active payload, discards the previous society's detail cache, and refreshes
+ * everything scoped to the newly active society.
+ */
+export function applyActiveSocietySwitch(
+  queryClient: QueryClient,
+  userId: string,
+  payload: ActiveSociety,
+  previousSocietyId: string | null,
+): void {
+  setActiveSociety(queryClient, userId, payload);
+
+  const activeId = payload.activeSociety?.society.id ?? null;
+  if (previousSocietyId && previousSocietyId !== activeId) {
+    removeSocietyDetail(queryClient, userId, previousSocietyId);
+  }
+
+  if (activeId) {
+    invalidateSocietyScoped(queryClient, userId, activeId);
+  } else {
+    void queryClient.invalidateQueries({ queryKey: societyKeys.all(userId) });
+  }
+}

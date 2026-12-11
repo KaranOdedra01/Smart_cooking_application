@@ -30,6 +30,7 @@ import { useAuthStore } from '@/lib/auth/store';
 import { apiEnvironment } from '@/lib/config/env';
 import { colors, radii, spacing } from '@/lib/theme';
 import type { MembershipSummary } from '@/features/auth/types';
+import { ActiveSocietyIndicator } from '@/features/society/components/active-society-indicator';
 
 function roleLabel(role: MembershipSummary['role']): string {
   if (role === 'admin') return 'SOCIETY ADMIN';
@@ -156,6 +157,8 @@ export default function HomeScreen() {
             </View>
           </View>
         </LinearGradient>
+
+        <ActiveSocietyIndicator />
 
         <View style={styles.section}>
           <SectionHeader

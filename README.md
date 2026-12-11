@@ -7,10 +7,11 @@ supply labour.
 
 There is no common kitchen and no centralised food preparation or distribution.
 
-> **Current status: M1.2 Society Isolation & RBAC.** Global identity, secure authentication,
-> one-time society bootstrap, society-scoped memberships, role-based authorization, email-bound
-> invitations and an append-only audit log are implemented. Mobile society screens, booking and
-> scheduling are not implemented yet.
+> **Current status: M1.3 Mobile society management (in progress).** Global identity, secure
+> authentication, one-time society bootstrap, society-scoped memberships, role-based
+> authorization, email-bound invitations and an append-only audit log are implemented. The
+> mobile app now includes society selection and active-society switching. Membership
+> administration and invitation screens, booking and scheduling are not implemented yet.
 
 ## Technology stack
 
@@ -225,19 +226,20 @@ All society-scoped endpoints require a bearer access token and re-validate an ac
 membership on every request. Foreign or inaccessible society IDs return `404`; role
 failures inside an accessible society return `403`.
 
-| Method | Endpoint                                              | Description                                   |
-| ------ | ----------------------------------------------------- | --------------------------------------------- |
-| POST   | `/api/v1/societies/bootstrap`                         | One-time, token-guarded first society + admin |
-| GET    | `/api/v1/societies`                                   | List the caller's active society memberships  |
-| GET    | `/api/v1/societies/active`                            | Read the last selected society (re-validated) |
-| POST   | `/api/v1/societies/active`                            | Select the caller's active society            |
-| GET    | `/api/v1/societies/:societyId`                        | Society detail + caller membership            |
-| GET    | `/api/v1/societies/:societyId/memberships`            | List memberships (admin only)                 |
-| POST   | `/api/v1/societies/:societyId/invitations`            | Invite an email (admin only)                  |
-| POST   | `/api/v1/societies/:societyId/invitations/:id/revoke` | Revoke a pending invitation (admin only)      |
-| POST   | `/api/v1/societies/:societyId/invitations/:id/accept` | Accept an email-bound invitation              |
-| PATCH  | `/api/v1/societies/:societyId/memberships/:id`        | Change role or status (admin only)            |
-| DELETE | `/api/v1/societies/:societyId/memberships/:id`        | Remove a membership (admin only)              |
+| Method | Endpoint                                              | Description                                           |
+| ------ | ----------------------------------------------------- | ----------------------------------------------------- |
+| POST   | `/api/v1/societies/bootstrap`                         | One-time, token-guarded first society + admin         |
+| GET    | `/api/v1/societies`                                   | List the caller's active society memberships          |
+| GET    | `/api/v1/societies/active`                            | Read the last selected society (re-validated)         |
+| POST   | `/api/v1/societies/active`                            | Select the caller's active society                    |
+| GET    | `/api/v1/societies/:societyId`                        | Society detail + caller membership                    |
+| GET    | `/api/v1/societies/:societyId/memberships`            | List memberships (admin only)                         |
+| GET    | `/api/v1/societies/:societyId/invitations`            | List invitations, optional status filter (admin only) |
+| POST   | `/api/v1/societies/:societyId/invitations`            | Invite an email (admin only)                          |
+| POST   | `/api/v1/societies/:societyId/invitations/:id/revoke` | Revoke a pending invitation (admin only)              |
+| POST   | `/api/v1/societies/:societyId/invitations/:id/accept` | Accept an email-bound invitation                      |
+| PATCH  | `/api/v1/societies/:societyId/memberships/:id`        | Change role or status (admin only)                    |
+| DELETE | `/api/v1/societies/:societyId/memberships/:id`        | Remove a membership (admin only)                      |
 
 Invitation tokens are hashed at rest and only the hash is stored. Outside production the
 create-invitation response includes a `developmentToken` so the flow can be exercised

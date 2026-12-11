@@ -1,11 +1,51 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { describe, expect, it } from 'vitest';
+import type { ActiveSociety, SocietyAccess } from '@smartcook/contracts';
 
 import { createQueryClient } from '../../lib/query/query-client';
 import { authCacheScope, createCacheScopeTracker } from '../../lib/query/auth-cache';
 
-import { invalidateSocietyScoped, setActiveSociety } from './cache';
+import {
+  applyActiveSocietySwitch,
+  invalidateSocietyScoped,
+  removeSocietyDetail,
+  setActiveSociety,
+} from './cache';
 import { societyKeys } from './query-keys';
+
+const ISO = '2026-01-01T00:00:00.000Z';
+
+function access(id: string): SocietyAccess {
+  return {
+    society: {
+      id,
+      name: `Society ${id}`,
+      normalizedName: `society ${id}`,
+      address: null,
+      city: 'Pune',
+      state: null,
+      postalCode: null,
+      status: 'active',
+      createdAt: ISO,
+      updatedAt: ISO,
+    },
+    membership: {
+      id: `mem-${id}`,
+      societyId: id,
+      userId: 'user-a',
+      fullName: 'Ada',
+      email: 'ada@example.com',
+      role: 'resident',
+      status: 'active',
+      joinedAt: ISO,
+      createdAt: ISO,
+    },
+  };
+}
+
+function activePayload(id: string): ActiveSociety {
+  return { activeSociety: access(id) };
+}
 
 function seed(client: QueryClient, userId: string, societyId: string) {
   client.setQueryData(societyKeys.list(userId), { societies: [] });
@@ -51,6 +91,34 @@ describe('society cache helpers', () => {
 
     expect(client.getQueryData(societyKeys.active('user-a'))).toEqual(payload);
     expect(client.getQueryData(societyKeys.active('user-b'))).toBeUndefined();
+  });
+
+  it('drops the previous society detail when switching to another society', () => {
+    const client = createQueryClient();
+    seed(client, 'user-a', 'soc-1');
+    seed(client, 'user-a', 'soc-2');
+    seed(client, 'user-b', 'soc-1');
+
+    applyActiveSocietySwitch(client, 'user-a', activePayload('soc-2'), 'soc-1');
+
+    expect(client.getQueryData(societyKeys.active('user-a'))).toEqual(activePayload('soc-2'));
+    expect(client.getQueryData(societyKeys.detail('user-a', 'soc-1'))).toBeUndefined();
+    expect(client.getQueryData(societyKeys.memberships('user-a', 'soc-1'))).toBeUndefined();
+    expect(isInvalidated(client, societyKeys.detail('user-a', 'soc-2'))).toBe(true);
+
+    expect(client.getQueryData(societyKeys.detail('user-b', 'soc-1'))).toEqual({ id: 'soc-1' });
+    expect(isInvalidated(client, societyKeys.detail('user-b', 'soc-1'))).toBe(false);
+  });
+
+  it('removes only the requested society detail for the requested user', () => {
+    const client = createQueryClient();
+    seed(client, 'user-a', 'soc-1');
+    seed(client, 'user-b', 'soc-1');
+
+    removeSocietyDetail(client, 'user-a', 'soc-1');
+
+    expect(client.getQueryData(societyKeys.detail('user-a', 'soc-1'))).toBeUndefined();
+    expect(client.getQueryData(societyKeys.detail('user-b', 'soc-1'))).toEqual({ id: 'soc-1' });
   });
 });
 

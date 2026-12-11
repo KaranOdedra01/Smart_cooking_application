@@ -396,3 +396,24 @@ are still pending.
 - **Cache isolation.** `lib/query/auth-cache.ts` derives a cache scope from auth status and
   user id; `useAuthCacheScope` clears the React Query cache whenever the identity changes
   (logout, session loss or account switch), so cached data cannot leak between users.
+
+### 20.1 Mobile society selection (Workstream E)
+
+- **Society tab.** `app/(tabs)/society.tsx` is a new tab alongside Home and Platform. It lists
+  every society the caller belongs to with its name, location, membership role and status,
+  and shows the active society separately.
+- **Selection rules.** `features/society/selection.ts` exposes pure helpers:
+  `isSelectableSociety` requires an active society _and_ an active membership, so pending,
+  suspended and removed memberships can never be activated. `decideAutoSelection` auto-selects
+  the only eligible society, preserves an already valid active society, and never auto-picks
+  when several are eligible (the user chooses explicitly).
+- **Switching.** `useSocietySelection` loads the list and active selection and performs the
+  one-time auto-selection; the UI switches through the existing `POST /societies/active`
+  mutation. A failed switch leaves the previous active society intact and surfaces an error.
+- **Stale data.** `applyActiveSocietySwitch` writes the new active payload, removes the
+  previous society's cached detail data and invalidates the newly active society, so data from
+  the previously active society cannot reappear.
+- **Home indicator.** `ActiveSocietyIndicator` shows the current society, role and location on
+  the Home tab (display-only; authorization stays server-side).
+- **States.** The screen handles loading, empty (no memberships), error, offline
+  (`NETWORK_ERROR`), auto-selecting and post-switch success states.

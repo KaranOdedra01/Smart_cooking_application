@@ -1,10 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { InvitationStatus, MembershipStatus, Role } from '@smartcook/contracts';
+import type { ActiveSociety, InvitationStatus, MembershipStatus, Role } from '@smartcook/contracts';
 
 import * as societyApi from '@/lib/api/society-api';
 import { useAuthStore } from '@/lib/auth/store';
 
-import { invalidateSocietyScoped, setActiveSociety } from './cache';
+import { applyActiveSocietySwitch, invalidateSocietyScoped, setActiveSociety } from './cache';
 import { societyKeys } from './query-keys';
 
 const ANONYMOUS_SCOPE = 'anonymous';
@@ -82,13 +82,9 @@ export function useSelectActiveSociety() {
       if (!userId) {
         return;
       }
-      setActiveSociety(queryClient, userId, payload);
-      const activeId = payload.activeSociety?.society.id;
-      if (activeId) {
-        invalidateSocietyScoped(queryClient, userId, activeId);
-      } else {
-        void queryClient.invalidateQueries({ queryKey: societyKeys.all(userId) });
-      }
+      const previous = queryClient.getQueryData<ActiveSociety>(societyKeys.active(userId));
+      const previousId = previous?.activeSociety?.society.id ?? null;
+      applyActiveSocietySwitch(queryClient, userId, payload, previousId);
     },
   });
 }

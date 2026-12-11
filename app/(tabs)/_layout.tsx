@@ -1,5 +1,5 @@
 import { Redirect, Tabs } from 'expo-router';
-import { Home, Layers3 } from 'lucide-react-native';
+import { Building2, Home, Layers3 } from 'lucide-react-native';
 
 import { AuthLoadingScreen } from '@/components/auth/auth-loading-screen';
 import { useAuthStore } from '@/lib/auth/store';
@@ -38,6 +38,13 @@ export default function TabLayout() {
         options={{
           title: 'Home',
           tabBarIcon: ({ color, size }) => <Home color={color} size={size} />,
+        }}
+      />
+      <Tabs.Screen
+        name="society"
+        options={{
+          title: 'Society',
+          tabBarIcon: ({ color, size }) => <Building2 color={color} size={size} />,
         }}
       />
       <Tabs.Screen

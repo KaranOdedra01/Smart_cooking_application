@@ -68,6 +68,11 @@ convenience preference only:
 
 No endpoint grants access based on the stored pointer alone.
 
+The mobile Society tab mirrors these rules for usability only: it offers switching exclusively
+for societies where the caller's membership is active and hides or disables pending, suspended
+and removed memberships. This is not an authorization boundary; the server re-validates every
+selection and every society-scoped request.
+
 ## 5. Invitation isolation
 
 - Only an `admin` of the society may create, list or revoke invitations.

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
 import { Building2, CheckCircle2, MapPin, WifiOff } from 'lucide-react-native';
 
 import {
@@ -19,6 +20,7 @@ import { membershipStatusTone, roleLabel, societyLocation } from '@/features/soc
 import { useSocietySelection } from '@/features/society/use-society-selection';
 
 export default function SocietyScreen() {
+  const router = useRouter();
   const { societies, active, isLoading, isError, error, selectMutation, refetch, autoSelecting } =
     useSocietySelection();
   const [switchedName, setSwitchedName] = useState<string | null>(null);
@@ -148,6 +150,12 @@ export default function SocietyScreen() {
                         selectMutation.isPending && selectMutation.variables === access.society.id
                       }
                       onSwitch={(societyId) => handleSwitch(societyId, access.society.name)}
+                      onOpen={(societyId) =>
+                        router.push({
+                          pathname: '/society/[societyId]',
+                          params: { societyId },
+                        })
+                      }
                     />
                   ))}
                 </View>

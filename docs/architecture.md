@@ -417,3 +417,28 @@ are still pending.
   the Home tab (display-only; authorization stays server-side).
 - **States.** The screen handles loading, empty (no memberships), error, offline
   (`NETWORK_ERROR`), auto-selecting and post-switch success states.
+
+### 20.2 Society membership management (Workstream F)
+
+- **Society detail screen.** `app/society/[societyId].tsx` lives in an auth-guarded
+  `app/society/_layout.tsx` stack and is reached from the Society tab. It shows the society
+  name, location, status, the caller's role and membership status.
+- **Admin-only member list.** The screen reads the caller's role from the server-resolved
+  society detail and only requests memberships when that role is `admin`. The server still
+  authorizes `GET /societies/:societyId/memberships`, so hiding controls is a usability
+  affordance, not an authorization boundary.
+- **Actions.** Administrators can change a member's role between resident, cook and admin,
+  suspend an active membership, reactivate a suspended one, and remove a membership. Role
+  changes and reactivations apply immediately; suspension and removal require confirmation in
+  `ConfirmDialog`. Removed memberships are terminal and offer no actions.
+- **Self protection.** Controls are hidden for the caller's own membership; the server also
+  rejects self role/status changes with `SELF_ROLE_CHANGE_FORBIDDEN`. Last-active-admin
+  protection remains enforced server-side (`LAST_ADMIN_REQUIRED`) and is surfaced in the UI.
+- **Errors and states.** `features/society/membership.ts` maps server error codes
+  (`SELF_ROLE_CHANGE_FORBIDDEN`, `LAST_ADMIN_REQUIRED`, `MEMBERSHIP_NOT_ACTIVE`,
+  `SOCIETY_SUSPENDED`, `FORBIDDEN`, `NETWORK_ERROR`, …) to friendly copy. The screen handles
+  loading, empty, error, offline and post-mutation success states. Non-admins see read-only
+  society information with an explanatory notice.
+- **Refresh.** Successful role/status/removal mutations invalidate the society detail scope,
+  which refreshes the membership list. Suspended and removed memberships continue to be
+  rejected by the server on every protected request.

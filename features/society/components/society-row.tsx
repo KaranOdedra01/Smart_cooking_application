@@ -17,9 +17,10 @@ export interface SocietyRowProps {
   isActive: boolean;
   isSwitching: boolean;
   onSwitch: (societyId: string) => void;
+  onOpen: (societyId: string) => void;
 }
 
-export function SocietyRow({ access, isActive, isSwitching, onSwitch }: SocietyRowProps) {
+export function SocietyRow({ access, isActive, isSwitching, onSwitch, onOpen }: SocietyRowProps) {
   const selectable = isSelectableSociety(access);
   const membershipLabel = access.membership.status.toUpperCase();
 
@@ -61,6 +62,13 @@ export function SocietyRow({ access, isActive, isSwitching, onSwitch }: SocietyR
           onPress={() => onSwitch(access.society.id)}
         />
       )}
+
+      <Button
+        label="View details"
+        variant="ghost"
+        size="sm"
+        onPress={() => onOpen(access.society.id)}
+      />
     </Card>
   );
 }

@@ -10,8 +10,8 @@ There is no common kitchen and no centralised food preparation or distribution.
 > **Current status: M1.3 Mobile society management (in progress).** Global identity, secure
 > authentication, one-time society bootstrap, society-scoped memberships, role-based
 > authorization, email-bound invitations and an append-only audit log are implemented. The
-> mobile app now includes society selection and active-society switching. Membership
-> administration and invitation screens, booking and scheduling are not implemented yet.
+> mobile app now includes society selection, active-society switching and administrator
+> membership management. Invitation screens, booking and scheduling are not implemented yet.
 
 ## Technology stack
 

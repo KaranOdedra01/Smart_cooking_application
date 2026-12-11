@@ -147,6 +147,11 @@ export const invitationSchema = z.object({
 });
 export type Invitation = z.infer<typeof invitationSchema>;
 
+export const invitationListPayloadSchema = z.object({
+  invitations: z.array(invitationSchema),
+});
+export type InvitationListPayload = z.infer<typeof invitationListPayloadSchema>;
+
 export const activeSocietySchema = z.object({
   activeSociety: societyAccessSchema.nullable(),
 });
@@ -160,6 +165,8 @@ export const SOCIETY_ROUTES = {
   membership: (societyId: string, membershipId: string) =>
     `${API_PREFIX}/societies/${societyId}/memberships/${membershipId}`,
   invitations: (societyId: string) => `${API_PREFIX}/societies/${societyId}/invitations`,
+  revokeInvitation: (societyId: string, invitationId: string) =>
+    `${API_PREFIX}/societies/${societyId}/invitations/${invitationId}/revoke`,
   acceptInvitation: (societyId: string, invitationId: string) =>
     `${API_PREFIX}/societies/${societyId}/invitations/${invitationId}/accept`,
 } as const;

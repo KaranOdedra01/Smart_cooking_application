@@ -5,7 +5,8 @@ import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { createErrorHandler } from '../middleware/error-handler';
-import { createAuthenticate, requireSocietyRole } from '../middleware/authenticate';
+import { createAuthenticate } from '../middleware/authenticate';
+import { createResolveSocietyContext, requireSocietyRole } from '../middleware/society-context';
 import { createAuthRouter } from '../routes/auth';
 import { createLogger } from '../lib/logger';
 import { Session, Society, SocietyMembership, User } from '../models';
@@ -62,6 +63,7 @@ function buildRoleApp(): Express {
   roleApp.get(
     '/role-check',
     createAuthenticate(testAuthConfig),
+    createResolveSocietyContext({ source: 'header' }),
     requireSocietyRole('admin'),
     (request, response) => {
       response.status(200).json({ society: request.auth?.society });
@@ -564,7 +566,8 @@ describe('role middleware', () => {
       .set('Authorization', authHeader(token))
       .set('X-Society-Id', societyId);
 
-    expect(response.status).toBe(404);
+    expect(response.status).toBe(403);
+    expect(response.body.error.code).toBe('MEMBERSHIP_NOT_ACTIVE');
   });
 });
 

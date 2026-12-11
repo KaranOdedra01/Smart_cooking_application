@@ -1,6 +1,9 @@
+import type { MembershipStatus, MembershipSummary } from '@smartcook/contracts';
+
 export type Role = 'resident' | 'cook' | 'admin';
 export type UserStatus = 'active' | 'suspended' | 'disabled';
-export type MembershipStatus = 'active' | 'pending' | 'suspended';
+
+export type { MembershipStatus, MembershipSummary };
 
 export interface AuthUser {
   id: string;
@@ -8,13 +11,6 @@ export interface AuthUser {
   email: string;
   status: UserStatus;
   createdAt: string;
-}
-
-export interface MembershipSummary {
-  id: string;
-  societyId: string;
-  role: Role;
-  status: MembershipStatus;
 }
 
 export interface AuthTokens {

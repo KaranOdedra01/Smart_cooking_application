@@ -1,12 +1,11 @@
 import { Types } from 'mongoose';
 import type { RequestHandler } from 'express';
 
-import { accountUnavailableError, unauthorizedError, forbiddenError } from '../auth/errors';
+import { accountUnavailableError, unauthorizedError } from '../auth/errors';
 import { verifyAccessToken } from '../auth/tokens';
 import type { AccessTokenClaims, AuthConfig } from '../auth/types';
-import { Session, SocietyMembership, User, type MembershipRole } from '../models';
+import { Session, User } from '../models';
 import { HttpError } from '../lib/http-error';
-import { societyHeaderRequiredError, societyNotFoundError } from '../auth/errors';
 
 function readBearerToken(header: string | undefined): string | null {
   if (!header) {
@@ -74,52 +73,4 @@ export function createAuthenticate(config: AuthConfig): RequestHandler {
       next(error);
     }
   };
-}
-
-/**
- * Society-scoped role guard. The client supplies X-Society-Id, which is only
- * trusted after an active membership is found for the authenticated user.
- * There is no global admin bypass.
- */
-export function requireSocietyRole(...allowedRoles: MembershipRole[]): RequestHandler {
-  return async (request, _response, next) => {
-    try {
-      if (!request.auth) {
-        throw unauthorizedError();
-      }
-
-      const societyId = request.header('x-society-id');
-      if (!societyId || !Types.ObjectId.isValid(societyId)) {
-        throw societyHeaderRequiredError();
-      }
-
-      const membership = await SocietyMembership.findOne({
-        userId: request.auth.userId,
-        societyId,
-        status: 'active',
-      });
-
-      if (!membership) {
-        throw societyNotFoundError();
-      }
-
-      request.auth.society = {
-        societyId: String(membership.societyId),
-        role: membership.role,
-        membershipId: String(membership._id),
-      };
-
-      if (allowedRoles.length > 0 && !allowedRoles.includes(membership.role)) {
-        throw forbiddenError();
-      }
-
-      next();
-    } catch (error) {
-      next(error);
-    }
-  };
-}
-
-export function requireRole(...allowedRoles: MembershipRole[]): RequestHandler {
-  return requireSocietyRole(...allowedRoles);
 }

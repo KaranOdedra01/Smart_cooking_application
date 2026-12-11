@@ -1,13 +1,6 @@
-import { Types } from 'mongoose';
+import type { Types } from 'mongoose';
 
-import {
-  Session,
-  Society,
-  SocietyMembership,
-  User,
-  type MembershipRole,
-  type UserStatus,
-} from '../models';
+import { Session, SocietyMembership, User, type MembershipRole, type UserStatus } from '../models';
 import {
   accountUnavailableError,
   emailTakenError,
@@ -15,7 +8,6 @@ import {
   invalidRefreshTokenError,
   refreshTokenExpiredError,
   refreshTokenReusedError,
-  societyNotFoundError,
   unauthorizedError,
 } from './errors';
 import { normalizeEmail } from './normalize';
@@ -40,7 +32,6 @@ export interface RegisterInput {
   fullName: string;
   email: string;
   password: string;
-  societyId?: string;
   deviceInfo?: DeviceInfo;
 }
 
@@ -80,7 +71,7 @@ function serializeMemberships(
     _id: unknown;
     societyId: unknown;
     role: MembershipRole;
-    status: 'active' | 'pending' | 'suspended';
+    status: 'active' | 'pending' | 'suspended' | 'removed';
   }>,
 ): MembershipSummary[] {
   return memberships.map((membership) => ({
@@ -155,21 +146,6 @@ export async function register(input: RegisterInput, config: AuthConfig): Promis
     throw emailTakenError();
   }
 
-  let societyObjectId: Types.ObjectId | null = null;
-  if (input.societyId) {
-    if (!Types.ObjectId.isValid(input.societyId)) {
-      throw societyNotFoundError();
-    }
-    const society = await Society.findOne({
-      _id: input.societyId,
-      status: 'active',
-    }).lean();
-    if (!society) {
-      throw societyNotFoundError();
-    }
-    societyObjectId = society._id;
-  }
-
   const passwordHash = await hashPassword(input.password);
 
   let user;
@@ -186,20 +162,6 @@ export async function register(input: RegisterInput, config: AuthConfig): Promis
       throw emailTakenError();
     }
     throw error;
-  }
-
-  if (societyObjectId) {
-    try {
-      await SocietyMembership.create({
-        userId: user._id,
-        societyId: societyObjectId,
-        role: 'resident',
-        status: 'active',
-      });
-    } catch (error) {
-      await User.deleteOne({ _id: user._id });
-      throw error;
-    }
   }
 
   const issued = await issueSession({

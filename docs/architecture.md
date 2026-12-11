@@ -311,3 +311,55 @@ Implemented in M1.1, without starting booking or scheduling work:
 
 Deferred beyond M1.1: password reset, email verification, MFA, device management screens,
 society administration screens and invitations, and a shared rate-limit store.
+
+## 19. M1.2 society isolation, membership and RBAC
+
+Implemented in M1.2, without starting mobile society screens, booking or scheduling work:
+
+- **Global identity, society-scoped authority.** `users` remains global account identity.
+  Role and status live only on `societymemberships`, keyed by a unique
+  `(userId, societyId)` index. There is no global administrator: an admin holds authority
+  solely through an active membership in one society.
+- **Explicit one-time bootstrap.** The very first society and its initial administrator are
+  created through `POST /societies/bootstrap`, guarded by a constant-time comparison of the
+  `X-Bootstrap-Token` header against `SOCIETY_BOOTSTRAP_TOKEN`. A unique single-document
+  `BootstrapState` guard is claimed _before_ any user or society is written, so concurrent
+  or repeated bootstrap attempts fail closed with `409 BOOTSTRAP_COMPLETED`. The endpoint is
+  disabled entirely when no token is configured. No admin password is hardcoded.
+- **Re-validated request context.** `createResolveSocietyContext` runs after `authenticate`
+  on every society-scoped route. It loads the society, rejects archived and suspended
+  societies, requires an existing membership, requires `status = active`, and attaches a
+  trusted `SocietyContext` (including the membership id and role). `requireSocietyRole`
+  then enforces role gates. Client-provided roles, user IDs or society IDs are never trusted.
+- **404 vs 403.** Foreign or inaccessible society IDs return `404 SOCIETY_NOT_FOUND` so IDs
+  cannot be enumerated; a valid membership with insufficient role returns `403`. Suspended
+  or removed memberships return `403 MEMBERSHIP_NOT_ACTIVE`; a suspended society returns
+  `403 SOCIETY_SUSPENDED`.
+- **Invitations.** Only admins invite. Invitations are bound to a normalized email, carry an
+  intended role, expire (`INVITATION_TTL_SECONDS`) and are revocable. Only an HMAC-SHA256
+  digest of the token (domain-separated with `invitation:` and keyed by the refresh pepper)
+  is stored; the raw token is returned only as `developmentToken` outside production.
+  Acceptance requires a matching authenticated email, checks expiry/revocation/reuse, then
+  atomically claims the invitation with a conditional `findOneAndUpdate` and upserts an
+  active membership. Concurrent acceptance yields exactly one `200`. Self-invites and
+  non-admin requests for an `admin` invitation are rejected.
+- **Last-admin protection.** Demoting, suspending or removing the final active admin is
+  rejected with `409 LAST_ADMIN_REQUIRED`. `updateMembership` re-counts active admins after
+  the update and reverts if the count reaches zero, which also makes concurrent removals
+  safe. Actors cannot change their own role or status.
+- **Audit log.** Append-only `auditlogs` records capture society creation, bootstrap,
+  invitations, acceptance, role changes, suspension/reactivation/removal and society status
+  changes, with actor, society, action, target type/id, reason and metadata. Secrets and raw
+  tokens are never written to audit entries.
+- **Active society pointer.** `activesocietyselections` stores only a non-authoritative
+  convenience preference per user. Every read re-validates an active membership and clears
+  stale pointers to revoked or suspended memberships.
+- **Validation and errors.** Strict Zod schemas reject unknown fields (including attempted
+  role injection). All failures use the shared API error envelope.
+- **Tests.** Real-MongoDB integration tests (`mongodb-memory-server`) cover bootstrap
+  one-time and concurrency, cross-society isolation, role gates, self-escalation, suspended
+  and removed memberships, invitation lifecycle, concurrent invitation acceptance, and
+  concurrent last-admin removal. No authorization behaviour is validated only against mocks.
+
+Deferred beyond M1.2: mobile society administration screens, password reset, email
+verification, MFA, booking, scheduling and payments.

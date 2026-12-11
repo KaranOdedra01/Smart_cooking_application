@@ -43,6 +43,18 @@ async function bootstrap(): Promise<void> {
         registerMax: environment.AUTH_REGISTER_RATE_LIMIT_MAX,
       },
     },
+    society: {
+      config: {
+        invitationTtlSeconds: environment.INVITATION_TTL_SECONDS,
+        invitationTokenPepper: environment.AUTH_REFRESH_TOKEN_PEPPER,
+        bootstrapToken: environment.SOCIETY_BOOTSTRAP_TOKEN ?? null,
+      },
+      rateLimits: {
+        windowMs: environment.SOCIETY_RATE_LIMIT_WINDOW_SECONDS * 1000,
+        inviteMax: environment.SOCIETY_INVITE_RATE_LIMIT_MAX,
+      },
+      exposeDevelopmentTokens: environment.NODE_ENV !== 'production',
+    },
   });
 
   const server = createServer(app);

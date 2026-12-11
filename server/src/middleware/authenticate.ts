@@ -106,6 +106,7 @@ export function requireSocietyRole(...allowedRoles: MembershipRole[]): RequestHa
       request.auth.society = {
         societyId: String(membership.societyId),
         role: membership.role,
+        membershipId: String(membership._id),
       };
 
       if (allowedRoles.length > 0 && !allowedRoles.includes(membership.role)) {

@@ -39,3 +39,16 @@ export function createAuthRateLimiters(options: AuthRateLimitOptions): {
     register: createLimiter(options.windowMs, options.registerMax),
   };
 }
+
+export interface SocietyRateLimitOptions {
+  windowMs: number;
+  inviteMax: number;
+}
+
+export function createSocietyRateLimiters(options: SocietyRateLimitOptions): {
+  invite: RequestHandler;
+} {
+  return {
+    invite: createLimiter(options.windowMs, options.inviteMax),
+  };
+}

@@ -1,4 +1,32 @@
 export {
+  ActiveSocietySelection,
+  type ActiveSocietySelectionDocument,
+  type ActiveSocietySelectionRecord,
+} from './active-society';
+export {
+  AUDIT_ACTIONS,
+  AUDIT_TARGET_TYPES,
+  AuditLog,
+  type AuditAction,
+  type AuditLogDocument,
+  type AuditLogRecord,
+  type AuditTargetType,
+} from './audit-log';
+export {
+  BOOTSTRAP_KEYS,
+  BootstrapState,
+  type BootstrapKey,
+  type BootstrapStateDocument,
+  type BootstrapStateRecord,
+} from './bootstrap-state';
+export {
+  INVITATION_STATUSES,
+  Invitation,
+  type InvitationDocument,
+  type InvitationRecord,
+  type InvitationStatus,
+} from './invitation';
+export {
   Session,
   SESSION_REVOKE_REASONS,
   type SessionDocument,
@@ -8,6 +36,7 @@ export {
 export {
   Society,
   SOCIETY_STATUSES,
+  normalizeSocietyName,
   type SocietyDocument,
   type SocietyRecord,
   type SocietyStatus,
@@ -21,4 +50,10 @@ export {
   type SocietyMembershipDocument,
   type SocietyMembershipRecord,
 } from './society-membership';
+export {
+  SOCIETY_CONFIGURATION_DEFAULTS,
+  SocietyConfiguration,
+  type SocietyConfigurationDocument,
+  type SocietyConfigurationRecord,
+} from './society-configuration';
 export { USER_STATUSES, User, type UserDocument, type UserRecord, type UserStatus } from './user';

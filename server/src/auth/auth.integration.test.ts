@@ -34,6 +34,21 @@ async function registerUser(overrides: Record<string, unknown> = {}) {
     .send({ ...VALID_REGISTRATION, ...overrides });
 }
 
+async function addMembership(
+  userId: string,
+  society: string,
+  role: 'resident' | 'cook' | 'admin' = 'resident',
+  status: 'active' | 'pending' | 'suspended' | 'removed' = 'active',
+) {
+  return SocietyMembership.create({
+    userId,
+    societyId: society,
+    role,
+    status,
+    joinedAt: new Date(),
+  });
+}
+
 function buildRoleApp(): Express {
   const roleApp = express();
   roleApp.use(express.json());
@@ -149,27 +164,16 @@ describe('POST /api/v1/auth/register', () => {
     expect(await User.countDocuments()).toBe(0);
   });
 
-  it('creates an active resident membership when a society is supplied', async () => {
-    const response = await registerUser({ societyId });
+  it('does not let public registration join a society or self-assign a role', async () => {
+    const withSociety = await registerUser({ societyId });
+    expect(withSociety.status).toBe(400);
+    expect(withSociety.body.error.code).toBe('VALIDATION_ERROR');
 
-    expect(response.status).toBe(201);
-    expect(response.body.memberships).toHaveLength(1);
-    expect(response.body.memberships[0]).toMatchObject({
-      societyId,
-      role: 'resident',
-      status: 'active',
-    });
+    const withRole = await registerUser({ role: 'admin' });
+    expect(withRole.status).toBe(400);
 
-    const memberships = await SocietyMembership.find({});
-    expect(memberships).toHaveLength(1);
-    expect(memberships[0]?.role).toBe('resident');
-  });
-
-  it('rejects registration for an unknown society', async () => {
-    const response = await registerUser({ societyId: '0123456789abcdef01234567' });
-
-    expect(response.status).toBe(404);
-    expect(response.body.error.code).toBe('SOCIETY_NOT_FOUND');
+    expect(await User.countDocuments()).toBe(0);
+    expect(await SocietyMembership.countDocuments()).toBe(0);
   });
 
   it('rate limits registration bursts', async () => {
@@ -497,7 +501,8 @@ describe('role middleware', () => {
   });
 
   it('rejects a resident from an admin-only route', async () => {
-    const registration = await registerUser({ societyId });
+    const registration = await registerUser();
+    await addMembership(registration.body.user.id, societyId, 'resident');
     const roleApp = buildRoleApp();
 
     const response = await request(roleApp)
@@ -510,7 +515,8 @@ describe('role middleware', () => {
   });
 
   it('allows an active admin member and attaches scoped context', async () => {
-    const registration = await registerUser({ societyId });
+    const registration = await registerUser();
+    await addMembership(registration.body.user.id, societyId, 'admin');
     const token = await issueAdminToken(registration.body.user.id, societyId);
     const roleApp = buildRoleApp();
 
@@ -524,10 +530,12 @@ describe('role middleware', () => {
   });
 
   it('requires a society header and does not trust a client supplied society id', async () => {
-    const registration = await registerUser({ societyId });
+    const registration = await registerUser();
+    await addMembership(registration.body.user.id, societyId, 'resident');
     const roleApp = buildRoleApp();
     const otherSociety = await Society.create({
       name: 'Other Society',
+      normalizedName: 'other society',
       slug: 'other-society',
       status: 'active',
     });
@@ -546,9 +554,9 @@ describe('role middleware', () => {
   });
 
   it('never grants a global admin bypass to a suspended membership', async () => {
-    const registration = await registerUser({ societyId });
+    const registration = await registerUser();
+    await addMembership(registration.body.user.id, societyId, 'admin', 'suspended');
     const token = await issueAdminToken(registration.body.user.id, societyId);
-    await SocietyMembership.updateMany({ societyId }, { status: 'suspended' });
     const roleApp = buildRoleApp();
 
     const response = await request(roleApp)

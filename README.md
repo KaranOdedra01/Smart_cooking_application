@@ -7,9 +7,10 @@ supply labour.
 
 There is no common kitchen and no centralised food preparation or distribution.
 
-> **Current status: M1.1 Secure Authentication.** Global identity, resident registration,
-> sign in, rotating refresh-token sessions, role/membership models and protected mobile
-> routing are implemented. Booking and scheduling features are not implemented yet.
+> **Current status: M1.2 Society Isolation & RBAC.** Global identity, secure authentication,
+> one-time society bootstrap, society-scoped memberships, role-based authorization, email-bound
+> invitations and an append-only audit log are implemented. Mobile society screens, booking and
+> scheduling are not implemented yet.
 
 ## Technology stack
 
@@ -114,22 +115,26 @@ Notes:
 
 Copy `server/.env.example` to `server/.env` and set:
 
-| Variable                         | Required | Description                                                   |
-| -------------------------------- | -------- | ------------------------------------------------------------- |
-| `NODE_ENV`                       | No       | `development`, `test` or `production` (default `development`) |
-| `PORT`                           | No       | API port (default `4001`)                                     |
-| `MONGODB_URI`                    | Yes      | `mongodb://` or `mongodb+srv://` connection string            |
-| `CORS_ORIGINS`                   | No       | Comma-separated origins, or `*` for local development         |
-| `LOG_LEVEL`                      | No       | Pino level (default `info`)                                   |
-| `AUTH_ACCESS_TOKEN_SECRET`       | Yes      | ≥32 characters; use `openssl rand -hex 32`                    |
-| `AUTH_REFRESH_TOKEN_PEPPER`      | Yes      | Different ≥32-character secret for refresh-token hashing      |
-| `AUTH_JWT_ISSUER`                | No       | Default `smartcook-api`                                       |
-| `AUTH_JWT_AUDIENCE`              | No       | Default `smartcook-mobile`                                    |
-| `AUTH_ACCESS_TOKEN_TTL_SECONDS`  | No       | Default `900` (60–3600)                                       |
-| `AUTH_REFRESH_TOKEN_TTL_SECONDS` | No       | Default `2592000` (3600–7776000)                              |
-| `AUTH_RATE_LIMIT_WINDOW_SECONDS` | No       | Default `60`                                                  |
-| `AUTH_LOGIN_RATE_LIMIT_MAX`      | No       | Default `10` per window per IP                                |
-| `AUTH_REGISTER_RATE_LIMIT_MAX`   | No       | Default `5` per window per IP                                 |
+| Variable                            | Required | Description                                                   |
+| ----------------------------------- | -------- | ------------------------------------------------------------- |
+| `NODE_ENV`                          | No       | `development`, `test` or `production` (default `development`) |
+| `PORT`                              | No       | API port (default `4001`)                                     |
+| `MONGODB_URI`                       | Yes      | `mongodb://` or `mongodb+srv://` connection string            |
+| `CORS_ORIGINS`                      | No       | Comma-separated origins, or `*` for local development         |
+| `LOG_LEVEL`                         | No       | Pino level (default `info`)                                   |
+| `AUTH_ACCESS_TOKEN_SECRET`          | Yes      | ≥32 characters; use `openssl rand -hex 32`                    |
+| `AUTH_REFRESH_TOKEN_PEPPER`         | Yes      | Different ≥32-character secret for refresh-token hashing      |
+| `AUTH_JWT_ISSUER`                   | No       | Default `smartcook-api`                                       |
+| `AUTH_JWT_AUDIENCE`                 | No       | Default `smartcook-mobile`                                    |
+| `AUTH_ACCESS_TOKEN_TTL_SECONDS`     | No       | Default `900` (60–3600)                                       |
+| `AUTH_REFRESH_TOKEN_TTL_SECONDS`    | No       | Default `2592000` (3600–7776000)                              |
+| `AUTH_RATE_LIMIT_WINDOW_SECONDS`    | No       | Default `60`                                                  |
+| `AUTH_LOGIN_RATE_LIMIT_MAX`         | No       | Default `10` per window per IP                                |
+| `AUTH_REGISTER_RATE_LIMIT_MAX`      | No       | Default `5` per window per IP                                 |
+| `SOCIETY_BOOTSTRAP_TOKEN`           | No       | ≥32 chars; enables the one-time first-society bootstrap       |
+| `INVITATION_TTL_SECONDS`            | No       | Invitation lifetime (1h–30d, default `604800`)                |
+| `SOCIETY_RATE_LIMIT_WINDOW_SECONDS` | No       | Invitation rate-limit window (default `60`)                   |
+| `SOCIETY_INVITE_RATE_LIMIT_MAX`     | No       | Invitations per window per IP (default `20`)                  |
 
 Startup fails with a clear message when required values are missing or malformed.
 Production rejects localhost/`127.0.0.1` MongoDB URIs. Never place backend secrets in
@@ -190,7 +195,9 @@ Atlas is recommended for production. For local development and future transactio
 run a single-node replica set. Full instructions, including Docker and installed-MongoDB
 commands, are in [`docs/mongodb-local.md`](docs/mongodb-local.md).
 
-M1.1 creates the `users`, `sessions`, `societies` and `societymemberships` collections.
+M1.2 uses the `users`, `sessions`, `societies`, `societymemberships`,
+`societyconfigurations`, `invitations`, `auditlogs`, `activesocietyselections` and
+`bootstrapstates` collections.
 Run `bun run --filter @smartcook/server db:indexes` before serving production traffic.
 Backend tests use `mongodb-memory-server`, which runs a real MongoDB binary and database per
 test run; no Atlas credentials are needed for `bun run test:all`.
@@ -211,6 +218,32 @@ only as an HMAC digest, rotated on every use, and replayed tokens revoke their w
 Public registration cannot create `cook` or `admin` roles. See
 [`docs/authentication.md`](docs/authentication.md) for the full flow and first-admin
 procedure.
+
+## Society API quick reference
+
+All society-scoped endpoints require a bearer access token and re-validate an active
+membership on every request. Foreign or inaccessible society IDs return `404`; role
+failures inside an accessible society return `403`.
+
+| Method | Endpoint                                              | Description                                   |
+| ------ | ----------------------------------------------------- | --------------------------------------------- |
+| POST   | `/api/v1/societies/bootstrap`                         | One-time, token-guarded first society + admin |
+| GET    | `/api/v1/societies`                                   | List the caller's active society memberships  |
+| GET    | `/api/v1/societies/active`                            | Read the last selected society (re-validated) |
+| POST   | `/api/v1/societies/active`                            | Select the caller's active society            |
+| GET    | `/api/v1/societies/:societyId`                        | Society detail + caller membership            |
+| GET    | `/api/v1/societies/:societyId/memberships`            | List memberships (admin only)                 |
+| POST   | `/api/v1/societies/:societyId/invitations`            | Invite an email (admin only)                  |
+| POST   | `/api/v1/societies/:societyId/invitations/:id/revoke` | Revoke a pending invitation (admin only)      |
+| POST   | `/api/v1/societies/:societyId/invitations/:id/accept` | Accept an email-bound invitation              |
+| PATCH  | `/api/v1/societies/:societyId/memberships/:id`        | Change role or status (admin only)            |
+| DELETE | `/api/v1/societies/:societyId/memberships/:id`        | Remove a membership (admin only)              |
+
+Invitation tokens are hashed at rest and only the hash is stored. Outside production the
+create-invitation response includes a `developmentToken` so the flow can be exercised
+without email delivery. The one-time bootstrap procedure is documented in
+[`docs/society-provisioning.md`](docs/society-provisioning.md); isolation guarantees are in
+[`docs/society-isolation.md`](docs/society-isolation.md).
 
 ## Architecture
 
@@ -299,10 +332,48 @@ No public admin signup exists. The first society admin is created with the opera
 and inserts an active admin membership. The full procedure is in
 [`docs/authentication.md`](docs/authentication.md#9-first-admin-provisioning).
 
+## M1.2 implementation status
+
+### Society isolation and RBAC
+
+- One-time, constant-time token-guarded `POST /societies/bootstrap` creates the first
+  society, its configuration and a single initial administrator, then permanently refuses
+  reuse via a unique `BootstrapState` guard.
+- Roles (`resident`, `cook`, `admin`) and statuses (`pending`, `active`, `suspended`,
+  `removed`) live only on society memberships; there is no global admin bypass.
+- Every society-scoped request resolves the society, rejects archived/suspended societies,
+  requires an active membership and attaches a trusted server-side context. Client-supplied
+  roles or society IDs are never trusted.
+- Foreign or inaccessible societies return `404`; wrong roles inside an accessible society
+  return `403`, avoiding ID enumeration.
+- Email-bound, expiring, revocable invitations store only an HMAC token hash, are accepted
+  atomically exactly once, and reject self-invites and non-admin admin invitations. Admin
+  invitations require an admin actor.
+- Last-active-administrator protection prevents removal or demotion of the final admin, and
+  concurrent removals are serialised with a post-update check.
+- Append-only audit records cover society creation, invitations, acceptance, role changes,
+  suspension/reactivation/removal and society status changes.
+- Strict Zod request validation and the shared API error envelope throughout.
+- Real-MongoDB integration tests (not mocks) cover authorization, concurrent invite
+  acceptance, concurrent last-admin removal and cross-society isolation.
+
+### Mobile
+
+No new mobile screens in M1.2. Registration no longer accepts a `societyId`, so public
+sign-up can never self-join a society or self-assign a role.
+
+### First admin and provisioning
+
+The initial administrator now comes from the explicit one-time bootstrap endpoint rather than
+an open or repeatable path. See
+[`docs/society-provisioning.md`](docs/society-provisioning.md) for the operator procedure and
+[`docs/authentication.md`](docs/authentication.md#9-first-admin-provisioning) for the
+relationship to the legacy operator script.
+
 ## Next milestone
 
-M1.2 adds society administration, invitations and the remaining identity workflows. It will
-not start until M1.1 is reviewed and approved.
+M1.3 adds the mobile society administration experience (society selection, member list,
+invitations and role management). Booking, scheduling and payments remain out of scope.
 
 ## Budget notes
 

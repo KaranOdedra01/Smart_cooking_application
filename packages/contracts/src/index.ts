@@ -33,8 +33,11 @@ export function isApiError(value: unknown): value is ApiError {
 export const userStatusSchema = z.enum(['active', 'suspended', 'disabled']);
 export type UserStatus = z.infer<typeof userStatusSchema>;
 
-export const membershipStatusSchema = z.enum(['active', 'pending', 'suspended']);
+export const membershipStatusSchema = z.enum(['active', 'pending', 'suspended', 'removed']);
 export type MembershipStatus = z.infer<typeof membershipStatusSchema>;
+
+export const societyStatusSchema = z.enum(['active', 'suspended', 'archived']);
+export type SocietyStatus = z.infer<typeof societyStatusSchema>;
 
 export const authUserSchema = z.object({
   id: z.string(),
@@ -91,4 +94,72 @@ export const AUTH_ROUTES = {
   logout: `${API_PREFIX}/auth/logout`,
   logoutAll: `${API_PREFIX}/auth/logout-all`,
   me: `${API_PREFIX}/auth/me`,
+} as const;
+
+export const societySchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  normalizedName: z.string(),
+  address: z.string().nullable(),
+  city: z.string().nullable(),
+  state: z.string().nullable(),
+  postalCode: z.string().nullable(),
+  status: societyStatusSchema,
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+export type Society = z.infer<typeof societySchema>;
+
+export const societyMembershipSchema = z.object({
+  id: z.string(),
+  societyId: z.string(),
+  userId: z.string(),
+  fullName: z.string(),
+  email: z.string(),
+  role: roleSchema,
+  status: membershipStatusSchema,
+  joinedAt: z.string().nullable(),
+  createdAt: z.string(),
+});
+export type SocietyMembership = z.infer<typeof societyMembershipSchema>;
+
+export const societyAccessSchema = z.object({
+  society: societySchema,
+  membership: societyMembershipSchema,
+});
+export type SocietyAccess = z.infer<typeof societyAccessSchema>;
+
+export const societyListPayloadSchema = z.object({
+  societies: z.array(societyAccessSchema),
+});
+export type SocietyListPayload = z.infer<typeof societyListPayloadSchema>;
+
+export const invitationSchema = z.object({
+  id: z.string(),
+  societyId: z.string(),
+  normalizedEmail: z.string(),
+  intendedRole: roleSchema,
+  expiresAt: z.string(),
+  acceptedAt: z.string().nullable(),
+  revokedAt: z.string().nullable(),
+  createdAt: z.string(),
+  developmentToken: z.string().optional(),
+});
+export type Invitation = z.infer<typeof invitationSchema>;
+
+export const activeSocietySchema = z.object({
+  activeSociety: societyAccessSchema.nullable(),
+});
+export type ActiveSociety = z.infer<typeof activeSocietySchema>;
+
+export const SOCIETY_ROUTES = {
+  list: `${API_PREFIX}/societies`,
+  active: `${API_PREFIX}/societies/active`,
+  detail: (societyId: string) => `${API_PREFIX}/societies/${societyId}`,
+  memberships: (societyId: string) => `${API_PREFIX}/societies/${societyId}/memberships`,
+  membership: (societyId: string, membershipId: string) =>
+    `${API_PREFIX}/societies/${societyId}/memberships/${membershipId}`,
+  invitations: (societyId: string) => `${API_PREFIX}/societies/${societyId}/invitations`,
+  acceptInvitation: (societyId: string, invitationId: string) =>
+    `${API_PREFIX}/societies/${societyId}/invitations/${invitationId}/accept`,
 } as const;

@@ -92,3 +92,15 @@ export function hashRefreshToken(token: string, pepper: string): string {
 export function newTokenFamilyId(): string {
   return randomUUID();
 }
+
+export function generateInvitationToken(): string {
+  return randomBytes(32).toString('base64url');
+}
+
+/**
+ * Domain-separated HMAC so the invitation pepper is never used interchangeably
+ * with refresh-token hashing.
+ */
+export function hashInvitationToken(token: string, pepper: string): string {
+  return createHmac('sha256', pepper).update(`invitation:${token}`).digest('hex');
+}

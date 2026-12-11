@@ -17,14 +17,6 @@ export const passwordField = z
   .regex(/[A-Za-z]/, 'Password must include at least one letter')
   .regex(/[0-9]/, 'Password must include at least one number');
 
-export const societyIdField = z
-  .string()
-  .trim()
-  .optional()
-  .refine((value) => !value || /^[a-f0-9]{24}$/i.test(value), {
-    message: 'Society ID must be a 24 character hex identifier',
-  });
-
 export const loginFormSchema = z.object({
   email: emailField,
   password: z.string().min(1, 'Password is required').max(PASSWORD_MAX_LENGTH),
@@ -40,7 +32,6 @@ export const registerFormSchema = z
     email: emailField,
     password: passwordField,
     confirmPassword: z.string().min(1, 'Confirm your password'),
-    societyId: societyIdField,
   })
   .refine((values) => values.password === values.confirmPassword, {
     path: ['confirmPassword'],

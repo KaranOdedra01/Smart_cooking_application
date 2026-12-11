@@ -8,7 +8,7 @@ import mongoose, {
 export const MEMBERSHIP_ROLES = ['resident', 'cook', 'admin'] as const;
 export type MembershipRole = (typeof MEMBERSHIP_ROLES)[number];
 
-export const MEMBERSHIP_STATUSES = ['active', 'pending', 'suspended'] as const;
+export const MEMBERSHIP_STATUSES = ['pending', 'active', 'suspended', 'removed'] as const;
 export type MembershipStatus = (typeof MEMBERSHIP_STATUSES)[number];
 
 const societyMembershipSchema = new Schema(
@@ -34,6 +34,15 @@ const societyMembershipSchema = new Schema(
       default: 'active',
       required: true,
     },
+    joinedAt: {
+      type: Date,
+      default: null,
+    },
+    invitedBy: {
+      type: Schema.Types.ObjectId,
+      ref: 'User',
+      default: null,
+    },
   },
   {
     timestamps: true,
@@ -44,6 +53,7 @@ const societyMembershipSchema = new Schema(
 societyMembershipSchema.index({ userId: 1, societyId: 1 }, { unique: true });
 societyMembershipSchema.index({ societyId: 1, role: 1, status: 1 });
 societyMembershipSchema.index({ userId: 1, status: 1 });
+societyMembershipSchema.index({ societyId: 1, status: 1, role: 1 });
 
 export type SocietyMembershipRecord = InferSchemaType<typeof societyMembershipSchema>;
 export type SocietyMembershipDocument = HydratedDocument<SocietyMembershipRecord>;

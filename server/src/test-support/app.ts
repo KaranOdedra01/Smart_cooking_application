@@ -19,6 +19,12 @@ export interface TestRateLimits {
   registerMax: number;
 }
 
+export const testSocietyConfig = {
+  invitationTtlSeconds: 3_600,
+  invitationTokenPepper: 'test-invitation-token-pepper-value-with-enough-length',
+  bootstrapToken: 'test-bootstrap-token-value-with-enough-length-0123456789',
+} as const;
+
 export function buildTestApp(
   configOverrides: Partial<AuthConfig> = {},
   rateLimitOverrides: Partial<TestRateLimits> = {},
@@ -35,6 +41,11 @@ export function buildTestApp(
         registerMax: 1000,
         ...rateLimitOverrides,
       },
+    },
+    society: {
+      config: testSocietyConfig,
+      rateLimits: { windowMs: 60_000, inviteMax: 1000 },
+      exposeDevelopmentTokens: true,
     },
   });
 }

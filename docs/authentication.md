@@ -27,16 +27,15 @@ bound to a society in this collection.
 global user, and the same account can hold different membership states in different
 societies in later milestones.
 
-Public registration always creates an ordinary resident identity:
+Public registration always creates an ordinary identity with **no society membership**:
 
-- The request schema is strict. Fields such as `role`, `status` or any unknown property are
-  rejected with `400 VALIDATION_ERROR`.
-- If an optional valid `societyId` is supplied and the society is active, an active
-  `resident` membership is created. The role is forced by the server.
-- If no society is supplied, the account exists without a membership and cannot access
-  society-scoped resources.
-- Cook and society-admin accounts are never created by the public endpoint. Use the
-  controlled provisioning procedure in section 9.
+- The request schema is strict. Fields such as `role`, `status`, `societyId` or any unknown
+  property are rejected with `400 VALIDATION_ERROR`.
+- An account can only gain a society membership by accepting an email-bound invitation
+  issued by an admin, or by being the initial bootstrap administrator.
+- Cook and society-admin memberships are never created by the public endpoint. Membership
+  and role provisioning are described in [`society-provisioning.md`](society-provisioning.md)
+  and [`society-isolation.md`](society-isolation.md).
 
 ## 3. Endpoints
 
@@ -156,41 +155,46 @@ the clock explicitly.
 See section 5. Unique `refreshTokenHash`; `userId`; `tokenFamilyId`; compound
 `(userId, revokedAt)`; TTL on `expiresAt`.
 
-### `societies` (minimal bootstrap model)
+### `societies`
 
-`name`, unique `slug`, `status` (`active | suspended`), timestamps. M1.2 will expand society
-configuration; M1.1 only needs a valid target for memberships and admin provisioning.
+`name`, `normalizedName`, optional sparse-unique `slug`, `address`, `city`, `state`,
+`postalCode`, `status` (`active | suspended | archived`), timestamps. M1.2 adds
+`societyconfigurations`, `invitations`, `auditlogs`, `bootstrapstates` and
+`activesocietyselections`; see [`society-isolation.md`](society-isolation.md).
 
 ### `societymemberships`
 
 `userId`, `societyId`, `role` (`resident | cook | admin`), `status`
-(`active | pending | suspended`), timestamps.
+(`pending | active | suspended | removed`), optional `joinedAt`, `invitedBy`, timestamps.
 
 - Unique compound index `(userId, societyId)`.
 - Index `(societyId, role, status)`.
 - Index `(userId, status)`.
+- Index `(societyId, status, role)`.
 
 Indexes are created automatically outside production. In production run
 `bun run --filter @smartcook/server db:indexes` during deployment before serving traffic.
 
 ## 7. Society isolation and middleware sequence
 
-No society is trusted from the client without a membership check. The intended order for
-future society-scoped endpoints is:
+No society is trusted from the client without a membership check. The M1.2 order for
+society-scoped endpoints is:
 
 1. `createRequestLogger` and body parsing.
 2. `authenticate(config)` — verify the JWT and load the current user and session.
-3. `requireSocietyRole(...allowedRoles)` — read `X-Society-Id`, require a valid ObjectId,
-   look up an **active** membership for the authenticated user, attach
-   `request.auth.society`, then enforce the role.
-4. `validateBody(schema)` — strict Zod validation.
-5. Route handler — use `request.auth.userId` and `request.auth.society.societyId`; never
-   query with a client-supplied society id from the body.
+3. `createResolveSocietyContext({ source: 'params' | 'header' })` — resolve the society from
+   `:societyId` (or `X-Society-Id`), reject archived/suspended societies, require an
+   **existing** membership, require `status = active`, and attach `request.society` and
+   `request.auth.society` (including the membership id and trusted role).
+4. `requireSocietyRole(...allowedRoles)` — enforce the role from the trusted context.
+5. `validateBody(schema)` — strict Zod validation.
+6. Route handler — use `request.society` / `request.auth.userId`; never query with a
+   client-supplied society id from the body.
 
 A non-member receives `404 SOCIETY_NOT_FOUND` (not 403) to avoid confirming that a society
-or membership exists. There is no global admin bypass: an admin is only an admin inside a
-society where an active admin membership exists. Cross-society resource ids must return 404
-in M1.2+ handlers.
+or membership exists, while a valid member with insufficient role receives `403`. There is
+no global admin bypass: an admin is only an admin inside a society where an active admin
+membership exists. Cross-society resource ids return `404`.
 
 ## 8. Rate limiting and logging
 
@@ -207,33 +211,27 @@ in M1.2+ handlers.
 
 ## 9. First admin provisioning
 
-There is deliberately no public admin signup and no admin UI in M1.1. The first society
-admin is created by an operator with database access and the server environment loaded.
+There is deliberately no public admin signup and no admin UI in M1.2. The first society and
+its initial administrator are created by the **one-time bootstrap endpoint**, guarded by
+`SOCIETY_BOOTSTRAP_TOKEN` and a unique single-document guard. The token can create the first
+society and admin exactly once and can never mint additional admins afterwards.
+
+The full operator procedure is documented in
+[`society-provisioning.md`](society-provisioning.md). In summary:
 
 1. Ensure `server/.env` contains `MONGODB_URI` and the auth secrets, then apply indexes:
    `bun run --filter @smartcook/server db:indexes`.
-2. Run the provisioning script from a trusted machine. It creates a society when only a
-   name is supplied, refuses to overwrite an existing email, hashes the password with
-   Argon2id, and inserts an active `admin` membership:
+2. Set a random ≥32-character `SOCIETY_BOOTSTRAP_TOKEN` for the operation only.
+3. `POST /api/v1/societies/bootstrap` with the `X-Bootstrap-Token` header, the society
+   details and the initial admin's name, email and password. The password is hashed with
+   Argon2id and never logged.
+4. Unset the bootstrap token and restart the API so the endpoint is disabled.
+5. Record who ran the bootstrap, when, and for which society.
 
-```bash
-cd server
-read -rsp 'Admin password: ' ADMIN_PASSWORD; echo
-printf '%s' "$ADMIN_PASSWORD" | \
-  ADMIN_EMAIL=admin@your-society.example \
-  ADMIN_FULL_NAME="Society Admin" \
-  ADMIN_SOCIETY_NAME="Green Meadows" \
-  bun run provision:admin --password-stdin
-unset ADMIN_PASSWORD
-```
-
-3. Ask the admin to sign in and change the password through a future password-management
-   flow. Until then, rotate the password by reprovisioning a new account or by an audited
-   operator action.
-4. Record who ran the command, when, and for which society. Do not share the password over
-   chat or commit it to the repository.
-
-The password is never passed as a command-line argument and never written to logs.
+The legacy `bun run --filter @smartcook/server provision:admin` script from M1.1 remains only
+for recovery on an already-initialised deployment. It requires direct database access,
+refuses to overwrite an existing email, and must not be used to create the initial society
+instead of the bootstrap endpoint.
 
 ## 10. Mobile session handling
 
@@ -265,18 +263,22 @@ The password is never passed as a command-line argument and never written to log
 
 Server (`server/.env`, never commit):
 
-| Variable                         | Required | Default            | Notes                                      |
-| -------------------------------- | -------- | ------------------ | ------------------------------------------ |
-| `MONGODB_URI`                    | yes      | —                  | Atlas or replica set; no localhost in prod |
-| `AUTH_ACCESS_TOKEN_SECRET`       | yes      | —                  | ≥32 chars; `openssl rand -hex 32`          |
-| `AUTH_REFRESH_TOKEN_PEPPER`      | yes      | —                  | ≥32 chars; separate from the access secret |
-| `AUTH_JWT_ISSUER`                | no       | `smartcook-api`    | Validated on verify                        |
-| `AUTH_JWT_AUDIENCE`              | no       | `smartcook-mobile` | Validated on verify                        |
-| `AUTH_ACCESS_TOKEN_TTL_SECONDS`  | no       | `900`              | 60–3600                                    |
-| `AUTH_REFRESH_TOKEN_TTL_SECONDS` | no       | `2592000`          | 3600–7776000                               |
-| `AUTH_RATE_LIMIT_WINDOW_SECONDS` | no       | `60`               | 1–86400                                    |
-| `AUTH_LOGIN_RATE_LIMIT_MAX`      | no       | `10`               | Per window per IP                          |
-| `AUTH_REGISTER_RATE_LIMIT_MAX`   | no       | `5`                | Per window per IP                          |
+| Variable                            | Required | Default            | Notes                                      |
+| ----------------------------------- | -------- | ------------------ | ------------------------------------------ |
+| `MONGODB_URI`                       | yes      | —                  | Atlas or replica set; no localhost in prod |
+| `AUTH_ACCESS_TOKEN_SECRET`          | yes      | —                  | ≥32 chars; `openssl rand -hex 32`          |
+| `AUTH_REFRESH_TOKEN_PEPPER`         | yes      | —                  | ≥32 chars; separate from the access secret |
+| `AUTH_JWT_ISSUER`                   | no       | `smartcook-api`    | Validated on verify                        |
+| `AUTH_JWT_AUDIENCE`                 | no       | `smartcook-mobile` | Validated on verify                        |
+| `AUTH_ACCESS_TOKEN_TTL_SECONDS`     | no       | `900`              | 60–3600                                    |
+| `AUTH_REFRESH_TOKEN_TTL_SECONDS`    | no       | `2592000`          | 3600–7776000                               |
+| `AUTH_RATE_LIMIT_WINDOW_SECONDS`    | no       | `60`               | 1–86400                                    |
+| `AUTH_LOGIN_RATE_LIMIT_MAX`         | no       | `10`               | Per window per IP                          |
+| `AUTH_REGISTER_RATE_LIMIT_MAX`      | no       | `5`                | Per window per IP                          |
+| `SOCIETY_BOOTSTRAP_TOKEN`           | no       | —                  | ≥32 chars; enables the one-time bootstrap  |
+| `INVITATION_TTL_SECONDS`            | no       | `604800`           | 3600–2592000                               |
+| `SOCIETY_RATE_LIMIT_WINDOW_SECONDS` | no       | `60`               | 1–86400                                    |
+| `SOCIETY_INVITE_RATE_LIMIT_MAX`     | no       | `20`               | Invitations per window per IP              |
 
 Mobile (`EXPO_PUBLIC_*`, public by definition):
 

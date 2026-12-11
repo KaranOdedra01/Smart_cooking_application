@@ -75,6 +75,34 @@ export const environmentSchema = z
       .min(1, 'AUTH_REGISTER_RATE_LIMIT_MAX must be at least 1')
       .max(10_000, 'AUTH_REGISTER_RATE_LIMIT_MAX must be at most 10000')
       .default(5),
+    /**
+     * One-time bootstrap secret. When unset the bootstrap endpoint is disabled.
+     * It guards creation of the very first society and its initial administrator;
+     * once a bootstrap record exists the token can no longer create anything.
+     */
+    SOCIETY_BOOTSTRAP_TOKEN: z
+      .string()
+      .min(32, 'SOCIETY_BOOTSTRAP_TOKEN must be at least 32 characters')
+      .refine((value) => value.trim() === value, 'SOCIETY_BOOTSTRAP_TOKEN must not have whitespace')
+      .optional(),
+    INVITATION_TTL_SECONDS: z.coerce
+      .number()
+      .int('INVITATION_TTL_SECONDS must be an integer')
+      .min(3_600, 'INVITATION_TTL_SECONDS must be at least 1 hour')
+      .max(2_592_000, 'INVITATION_TTL_SECONDS must be at most 30 days')
+      .default(604_800),
+    SOCIETY_RATE_LIMIT_WINDOW_SECONDS: z.coerce
+      .number()
+      .int('SOCIETY_RATE_LIMIT_WINDOW_SECONDS must be an integer')
+      .min(1, 'SOCIETY_RATE_LIMIT_WINDOW_SECONDS must be at least 1')
+      .max(86_400, 'SOCIETY_RATE_LIMIT_WINDOW_SECONDS must be at most 86400')
+      .default(60),
+    SOCIETY_INVITE_RATE_LIMIT_MAX: z.coerce
+      .number()
+      .int('SOCIETY_INVITE_RATE_LIMIT_MAX must be an integer')
+      .min(1, 'SOCIETY_INVITE_RATE_LIMIT_MAX must be at least 1')
+      .max(10_000, 'SOCIETY_INVITE_RATE_LIMIT_MAX must be at most 10000')
+      .default(20),
   })
   .superRefine((value, context) => {
     if (value.AUTH_ACCESS_TOKEN_SECRET === value.AUTH_REFRESH_TOKEN_PEPPER) {
@@ -106,6 +134,20 @@ export const environmentSchema = z
         code: 'custom',
         path: ['MONGODB_URI'],
         message: 'MONGODB_URI must not point to localhost in production',
+      });
+    }
+
+    if (
+      value.NODE_ENV === 'production' &&
+      value.SOCIETY_BOOTSTRAP_TOKEN &&
+      /(replace-with|changeme|example|test-only|verify-|bootstrap)/i.test(
+        value.SOCIETY_BOOTSTRAP_TOKEN,
+      )
+    ) {
+      context.addIssue({
+        code: 'custom',
+        path: ['SOCIETY_BOOTSTRAP_TOKEN'],
+        message: 'SOCIETY_BOOTSTRAP_TOKEN must not use a placeholder value in production',
       });
     }
   });

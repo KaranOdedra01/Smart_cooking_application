@@ -19,10 +19,6 @@ const passwordSchema = z
   .regex(/[A-Za-z]/, 'Password must include at least one letter')
   .regex(/[0-9]/, 'Password must include at least one number');
 
-const societyIdSchema = z
-  .string()
-  .regex(/^[a-f0-9]{24}$/i, 'Society ID must be a 24 character hex identifier');
-
 export const registerSchema = z
   .object({
     fullName: z
@@ -32,7 +28,6 @@ export const registerSchema = z
       .max(120, 'Full name must be at most 120 characters'),
     email: emailSchema,
     password: passwordSchema,
-    societyId: societyIdSchema.optional(),
     deviceInfo: deviceInfoSchema.optional(),
   })
   .strict();

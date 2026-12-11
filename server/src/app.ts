@@ -5,9 +5,12 @@ import helmet from 'helmet';
 import type { AuthConfig } from './auth/types';
 import type { AppLogger } from './lib/logger';
 import { createErrorHandler, createNotFoundHandler } from './middleware/error-handler';
+import { createSocietyRateLimiters } from './middleware/rate-limit';
 import { createRequestLogger } from './middleware/request-logger';
 import { createAuthRouter } from './routes/auth';
 import { createHealthHandlers } from './routes/health';
+import { createSocietyRouter } from './routes/society';
+import type { SocietyConfig } from './societies/types';
 
 export interface AuthAppDependencies {
   config: AuthConfig;
@@ -18,11 +21,21 @@ export interface AuthAppDependencies {
   };
 }
 
+export interface SocietyAppDependencies {
+  config: SocietyConfig;
+  rateLimits: {
+    windowMs: number;
+    inviteMax: number;
+  };
+  exposeDevelopmentTokens: boolean;
+}
+
 export interface AppDependencies {
   logger: AppLogger;
   corsOrigins: string[];
   isDatabaseReady: () => boolean;
   auth?: AuthAppDependencies;
+  society?: SocietyAppDependencies;
 }
 
 export function createApp({
@@ -30,6 +43,7 @@ export function createApp({
   corsOrigins,
   isDatabaseReady,
   auth,
+  society,
 }: AppDependencies): Express {
   const app = express();
   const health = createHealthHandlers(isDatabaseReady);
@@ -47,6 +61,7 @@ export function createApp({
         'Authorization',
         'Idempotency-Key',
         'X-Society-Id',
+        'X-Bootstrap-Token',
         'X-Request-Id',
       ],
       maxAge: 86_400,
@@ -63,6 +78,17 @@ export function createApp({
   api.get('/health/ready', health.ready);
   if (auth) {
     api.use('/auth', createAuthRouter(auth));
+  }
+  if (society && auth) {
+    api.use(
+      '/societies',
+      createSocietyRouter({
+        authConfig: auth.config,
+        societyConfig: society.config,
+        rateLimits: createSocietyRateLimiters(society.rateLimits),
+        exposeDevelopmentTokens: society.exposeDevelopmentTokens,
+      }),
+    );
   }
   app.use('/api/v1', api);
 

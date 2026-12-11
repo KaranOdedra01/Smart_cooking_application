@@ -31,7 +31,6 @@ export default function RegisterScreen() {
       email: '',
       password: '',
       confirmPassword: '',
-      societyId: '',
     },
   });
 
@@ -41,7 +40,6 @@ export default function RegisterScreen() {
         fullName: values.fullName,
         email: values.email,
         password: values.password,
-        ...(values.societyId ? { societyId: values.societyId } : {}),
       });
       router.replace('/(tabs)');
     } catch {
@@ -142,25 +140,6 @@ export default function RegisterScreen() {
               onChangeText={field.onChange}
               onBlur={field.onBlur}
               error={errors.confirmPassword?.message}
-              editable={!pending}
-            />
-          )}
-        />
-
-        <Controller
-          control={control}
-          name="societyId"
-          render={({ field }) => (
-            <Input
-              label="Society ID (optional)"
-              autoCapitalize="none"
-              autoCorrect={false}
-              placeholder="24 character society identifier"
-              hint="Provided by your society admin. Leave blank if you do not have one yet."
-              value={field.value}
-              onChangeText={field.onChange}
-              onBlur={field.onBlur}
-              error={errors.societyId?.message}
               editable={!pending}
             />
           )}

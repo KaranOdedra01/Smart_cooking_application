@@ -29,6 +29,7 @@ export interface AccessTokenClaims {
 export interface AuthenticatedSociety {
   societyId: string;
   role: MembershipRole;
+  membershipId: string;
 }
 
 export interface AuthContext {
@@ -50,7 +51,7 @@ export interface MembershipSummary {
   id: string;
   societyId: string;
   role: MembershipRole;
-  status: 'active' | 'pending' | 'suspended';
+  status: 'active' | 'pending' | 'suspended' | 'removed';
 }
 
 export interface AuthTokens {

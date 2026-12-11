@@ -6,18 +6,24 @@ import type { Role } from '@smartcook/contracts';
 
 import { roleLabel } from '../selection';
 
-const ROLES: Role[] = ['resident', 'cook', 'admin'];
+const DEFAULT_ROLES: Role[] = ['resident', 'cook', 'admin'];
 
 export interface RolePickerProps {
   value: Role;
   onChange: (role: Role) => void;
   disabled?: boolean;
+  roles?: Role[];
 }
 
-export function RolePicker({ value, onChange, disabled = false }: RolePickerProps) {
+export function RolePicker({
+  value,
+  onChange,
+  disabled = false,
+  roles = DEFAULT_ROLES,
+}: RolePickerProps) {
   return (
     <View style={styles.row}>
-      {ROLES.map((role) => {
+      {roles.map((role) => {
         const selected = role === value;
         return (
           <Pressable

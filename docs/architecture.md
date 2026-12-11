@@ -442,3 +442,38 @@ are still pending.
 - **Refresh.** Successful role/status/removal mutations invalidate the society detail scope,
   which refreshes the membership list. Suspended and removed memberships continue to be
   rejected by the server on every protected request.
+
+### 20.3 Society invitations UI (Workstream G)
+
+- **Admin invitation management.** The society detail screen renders `InvitationSection` only
+  for administrators. It reuses the existing `GET/POST /societies/:societyId/invitations` and
+  `POST /societies/:societyId/invitations/:id/revoke` endpoints through
+  `useSocietyInvitations`, `useCreateInvitation` and `useRevokeInvitation`; no new routes or
+  authorization rules were introduced.
+- **Roles.** The invite form offers resident and cook always, and admin only because the server
+  contract explicitly permits an administrator to invite another administrator. The server
+  remains authoritative (`INVITATION_ROLE_FORBIDDEN`, self-invite rejection).
+- **List and status.** Invitations are listed newest first with pending first, showing the
+  email, intended role, status (`pending`/`accepted`/`revoked`/`expired`) and a relative expiry.
+  Only pending invitations expose a revoke action, which is confirmed in `ConfirmDialog`.
+- **Token security.** The raw invitation token is never persisted, logged, placed in a query key
+  or rendered in production. A `developmentToken` is shown (and a shareable link built) only
+  when the server actually returned one and the app is not a production build. The admin can
+  copy the link (Expo Clipboard) or open the native share sheet; the token state is cleared as
+  soon as the invitation is shared or dismissed. Email delivery does not exist, so the UI never
+  claims a message was sent.
+- **Invitation links.** `features/society/invite-link.ts` builds and parses custom-scheme links
+  (`<scheme>://society/join?societyId=…&invitationId=…&token=…`) using the configured
+  `expo.scheme`, without a URL polyfill. These are exactly the values the accept endpoint
+  requires.
+- **Acceptance.** `app/society/join.tsx` is reachable before sign-in (the society stack permits
+  only the join route unauthenticated). It reads the token from router params or an incoming
+  Expo Linking URL, supports pasting the full invitation link as a fallback, and requires
+  authentication before calling the existing accept endpoint. The token is carried through the
+  sign-in flow only in the in-memory `usePendingInvitation` store.
+- **Post-acceptance.** `applyInvitationAcceptance` invalidates the society list, detail,
+  memberships, active-society and `auth-me` queries. It never silently replaces an existing
+  active society; the established selection flow decides what becomes active. Errors
+  (`INVITATION_EXPIRED`, `INVITATION_REVOKED`, `INVITATION_ALREADY_USED`,
+  `INVITATION_EMAIL_MISMATCH`, `MEMBERSHIP_EXISTS`, `SOCIETY_*`, `NETWORK_ERROR`, …) are mapped
+  to clear copy.

@@ -11,6 +11,7 @@ import {
   registerFormSchema,
   type RegisterFormValues,
 } from '@/features/auth/validation';
+import { getPendingInvitation } from '@/features/society/pending-invitation';
 import { useAuthStore } from '@/lib/auth/store';
 import { colors, spacing } from '@/lib/theme';
 
@@ -41,7 +42,7 @@ export default function RegisterScreen() {
         email: values.email,
         password: values.password,
       });
-      router.replace('/(tabs)');
+      router.replace(getPendingInvitation() ? '/society/join' : '/(tabs)');
     } catch {
       // The store exposes a safe, user-facing error message.
     }

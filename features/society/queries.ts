@@ -4,7 +4,11 @@ import type { ActiveSociety, InvitationStatus, MembershipStatus, Role } from '@s
 import * as societyApi from '@/lib/api/society-api';
 import { useAuthStore } from '@/lib/auth/store';
 
-import { applyActiveSocietySwitch, invalidateSocietyScoped, setActiveSociety } from './cache';
+import {
+  applyActiveSocietySwitch,
+  applyInvitationAcceptance,
+  invalidateSocietyScoped,
+} from './cache';
 import { societyKeys } from './query-keys';
 
 const ANONYMOUS_SCOPE = 'anonymous';
@@ -166,16 +170,12 @@ export function useAcceptInvitation() {
   return useMutation({
     mutationFn: (input: { societyId: string; invitationId: string; token: string }) =>
       societyApi.acceptInvitation(input.societyId, input.invitationId, input.token),
-    onSuccess: (payload, input) => {
+    onSuccess: (_payload, input) => {
       const userId = currentUserId();
       if (!userId) {
         return;
       }
-      setActiveSociety(queryClient, userId, payload);
-      void queryClient.invalidateQueries({ queryKey: societyKeys.list(userId) });
-      void queryClient.invalidateQueries({
-        queryKey: societyKeys.detail(userId, input.societyId),
-      });
+      applyInvitationAcceptance(queryClient, userId, input.societyId);
     },
   });
 }

@@ -7,6 +7,7 @@ import { authCacheScope, createCacheScopeTracker } from '../../lib/query/auth-ca
 
 import {
   applyActiveSocietySwitch,
+  applyInvitationAcceptance,
   invalidateSocietyScoped,
   removeSocietyDetail,
   setActiveSociety,
@@ -119,6 +120,29 @@ describe('society cache helpers', () => {
 
     expect(client.getQueryData(societyKeys.detail('user-a', 'soc-1'))).toBeUndefined();
     expect(client.getQueryData(societyKeys.detail('user-b', 'soc-1'))).toEqual({ id: 'soc-1' });
+  });
+});
+
+describe('invitation acceptance cache', () => {
+  it('refreshes the list, detail and active queries without silently switching', () => {
+    const client = createQueryClient();
+    seed(client, 'user-a', 'soc-1');
+    seed(client, 'user-b', 'soc-1');
+    client.setQueryData(societyKeys.active('user-a'), activePayload('soc-1'));
+
+    applyInvitationAcceptance(client, 'user-a', 'soc-1');
+
+    expect(isInvalidated(client, societyKeys.list('user-a'))).toBe(true);
+    expect(isInvalidated(client, societyKeys.detail('user-a', 'soc-1'))).toBe(true);
+    expect(isInvalidated(client, societyKeys.memberships('user-a', 'soc-1'))).toBe(true);
+    expect(isInvalidated(client, societyKeys.active('user-a'))).toBe(true);
+
+    // An existing active society is left in place, not silently replaced.
+    expect(client.getQueryData(societyKeys.active('user-a'))).toEqual(activePayload('soc-1'));
+
+    // Another account's cache is never touched.
+    expect(isInvalidated(client, societyKeys.list('user-b'))).toBe(false);
+    expect(isInvalidated(client, societyKeys.detail('user-b', 'soc-1'))).toBe(false);
   });
 });
 

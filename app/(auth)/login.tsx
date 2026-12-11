@@ -7,6 +7,7 @@ import { AppText, Button, Card, Input } from '@/components/ui';
 import { AuthShell } from '@/features/auth/components/auth-shell';
 import { FormBanner } from '@/features/auth/components/form-banner';
 import { loginFormSchema, type LoginFormValues } from '@/features/auth/validation';
+import { getPendingInvitation } from '@/features/society/pending-invitation';
 import { useAuthStore } from '@/lib/auth/store';
 import { colors, spacing } from '@/lib/theme';
 
@@ -28,7 +29,7 @@ export default function LoginScreen() {
   const onSubmit = handleSubmit(async (values) => {
     try {
       await login(values);
-      router.replace('/(tabs)');
+      router.replace(getPendingInvitation() ? '/society/join' : '/(tabs)');
     } catch {
       // The store exposes a safe, user-facing error message.
     }

@@ -72,9 +72,11 @@ The mobile Society tab mirrors these rules for usability only: it offers switchi
 for societies where the caller's membership is active and hides or disables pending, suspended
 and removed memberships. This is not an authorization boundary; the server re-validates every
 selection and every society-scoped request. The society detail screen likewise hides
-administrative controls from non-admins and from a caller acting on their own membership, while
-the server independently enforces role gates, self-change restrictions and last-admin
-protection.
+administrative controls from non-admins and from a caller acting on their own membership, and
+shows invitation management only to administrators, while the server independently enforces
+role gates, self-change restrictions and last-admin protection. Invitation tokens are never
+persisted on the device: a link carries them only long enough to accept, and a raw token is
+displayed only in development when the server returned one.
 
 ## 5. Invitation isolation
 
@@ -91,6 +93,11 @@ protection.
   `status=pending|accepted|revoked|expired` filter. It never selects or serializes the
   `tokenHash` and never returns a raw token; `developmentToken` is only present on the
   create response outside production.
+- On the client, raw tokens are never written to AsyncStorage, SecureStore or any other
+  persistent storage, never logged and never used in query keys. The acceptance screen holds
+  the token in memory (and, across sign-in, in the non-persisted `usePendingInvitation` store)
+  and clears it once the invitation is accepted or dismissed. Development tokens are only shown
+  when returned by the server and the build is not production.
 
 See [`society-provisioning.md`](society-provisioning.md) for the bootstrap and invitation
 operational procedure.

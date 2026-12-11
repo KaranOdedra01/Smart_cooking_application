@@ -25,6 +25,7 @@ import { ApiError, errorMessage } from '@/lib/api/client';
 import { useAuthStore } from '@/lib/auth/store';
 import { colors, radii, spacing } from '@/lib/theme';
 import { ConfirmDialog } from '@/features/society/components/confirm-dialog';
+import { InvitationSection } from '@/features/society/components/invitation-section';
 import { MembershipRow } from '@/features/society/components/membership-row';
 import { canManageMemberships, membershipErrorMessage } from '@/features/society/membership';
 import {
@@ -226,52 +227,55 @@ export default function SocietyDetailScreen() {
             ) : null}
 
             {isAdmin ? (
-              <View style={styles.section}>
-                <SectionHeader
-                  overline="ADMINISTRATION"
-                  title="Members"
-                  description="Change roles, suspend, reactivate or remove members. A society must always keep at least one active administrator."
-                />
-                {membershipsQuery.isPending ? (
-                  <LoadingState label="Loading members…" compact />
-                ) : membershipsQuery.isError ? (
-                  <ErrorState
-                    title="Members could not load"
-                    message={errorMessage(membershipsQuery.error)}
-                    actionLabel="Try again"
-                    onRetry={() => void membershipsQuery.refetch()}
+              <>
+                <View style={styles.section}>
+                  <SectionHeader
+                    overline="ADMINISTRATION"
+                    title="Members"
+                    description="Change roles, suspend, reactivate or remove members. A society must always keep at least one active administrator."
                   />
-                ) : members.length === 0 ? (
-                  <EmptyState
-                    icon={ShieldCheck}
-                    title="No members yet"
-                    message="This society has no memberships to manage."
-                  />
-                ) : (
-                  <View style={styles.list}>
-                    {members.map((member) => (
-                      <MembershipRow
-                        key={member.id}
-                        member={member}
-                        actorUserId={currentUserId}
-                        actorRole={actorRole}
-                        busy={mutationBusy}
-                        onChangeRole={handleChangeRole}
-                        onSuspend={(target) => setPending({ kind: 'suspend', member: target })}
-                        onReactivate={handleReactivate}
-                        onRemove={(target) => setPending({ kind: 'remove', member: target })}
-                      />
-                    ))}
-                  </View>
-                )}
-              </View>
+                  {membershipsQuery.isPending ? (
+                    <LoadingState label="Loading members…" compact />
+                  ) : membershipsQuery.isError ? (
+                    <ErrorState
+                      title="Members could not load"
+                      message={errorMessage(membershipsQuery.error)}
+                      actionLabel="Try again"
+                      onRetry={() => void membershipsQuery.refetch()}
+                    />
+                  ) : members.length === 0 ? (
+                    <EmptyState
+                      icon={ShieldCheck}
+                      title="No members yet"
+                      message="This society has no memberships to manage."
+                    />
+                  ) : (
+                    <View style={styles.list}>
+                      {members.map((member) => (
+                        <MembershipRow
+                          key={member.id}
+                          member={member}
+                          actorUserId={currentUserId}
+                          actorRole={actorRole}
+                          busy={mutationBusy}
+                          onChangeRole={handleChangeRole}
+                          onSuspend={(target) => setPending({ kind: 'suspend', member: target })}
+                          onReactivate={handleReactivate}
+                          onRemove={(target) => setPending({ kind: 'remove', member: target })}
+                        />
+                      ))}
+                    </View>
+                  )}
+                </View>
+                <InvitationSection societyId={societyId} actorRole={actorRole} />
+              </>
             ) : (
               <Card tone="muted">
                 <View style={styles.readOnlyRow}>
                   <ShieldCheck size={18} color={colors.inkSubtle} />
                   <AppText variant="caption" tone="muted" style={styles.bannerText}>
                     You have read-only access to this society. Only administrators can manage
-                    members.
+                    members and invitations.
                   </AppText>
                 </View>
               </Card>

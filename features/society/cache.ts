@@ -40,6 +40,24 @@ export function removeSocietyDetail(
 }
 
 /**
+ * Applies the result of accepting an invitation. The newly joined society is
+ * refreshed into the caller's list and the active-society query is invalidated
+ * so the established selection flow (auto-select when there is a single
+ * eligible society) decides what becomes active. An existing active society is
+ * never silently replaced here.
+ */
+export function applyInvitationAcceptance(
+  queryClient: QueryClient,
+  userId: string,
+  societyId: string,
+): void {
+  void queryClient.invalidateQueries({ queryKey: societyKeys.list(userId) });
+  void queryClient.invalidateQueries({ queryKey: societyKeys.detail(userId, societyId) });
+  void queryClient.invalidateQueries({ queryKey: societyKeys.active(userId) });
+  void queryClient.invalidateQueries({ queryKey: ['auth-me'] });
+}
+
+/**
  * Applies the result of a successful active-society switch: writes the new
  * active payload, discards the previous society's detail cache, and refreshes
  * everything scoped to the newly active society.

@@ -374,6 +374,24 @@ describe('POST /api/v1/auth/refresh', () => {
     expect(afterFamilyRevoked.status).toBe(401);
   });
 
+  it('handles concurrent refreshes without creating duplicate active sessions', async () => {
+    const registration = await registerUser();
+    const refreshToken = registration.body.tokens.refreshToken as string;
+
+    const [first, second] = await Promise.all([
+      request(app).post('/api/v1/auth/refresh').send({ refreshToken }),
+      request(app).post('/api/v1/auth/refresh').send({ refreshToken }),
+    ]);
+
+    const statuses = [first.status, second.status].sort();
+    expect(statuses).toEqual([200, 401]);
+    const rejected = first.status === 401 ? first : second;
+    expect(rejected.body.error.code).toBe('REFRESH_TOKEN_REUSED');
+
+    const activeSessions = await Session.find({ revokedAt: null });
+    expect(activeSessions.length).toBeLessThanOrEqual(1);
+  });
+
   it('rejects unknown and malformed refresh tokens', async () => {
     const unknown = await request(app)
       .post('/api/v1/auth/refresh')

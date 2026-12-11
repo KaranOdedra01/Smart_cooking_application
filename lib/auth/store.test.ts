@@ -271,6 +271,85 @@ describe('refreshSession', () => {
 
     expect(mockedApi.refresh).toHaveBeenCalledTimes(1);
   });
+
+  it('does not restore a session when logout happens during a refresh', async () => {
+    useAuthStore.setState({
+      status: 'authenticated',
+      accessToken: 'access-token-value',
+      user: payload().user,
+      memberships: payload().memberships,
+    });
+    mockedStorage.get.mockResolvedValue('stored-refresh-token');
+    mockedApi.logout.mockResolvedValue({ success: true });
+
+    let resolveRefresh: (value: AuthPayload) => void = () => undefined;
+    mockedApi.refresh.mockImplementation(
+      () =>
+        new Promise<AuthPayload>((resolve) => {
+          resolveRefresh = resolve;
+        }),
+    );
+
+    const refreshPromise = useAuthStore.getState().refreshSession();
+    await vi.waitFor(() => expect(mockedApi.refresh).toHaveBeenCalled());
+
+    await useAuthStore.getState().logout();
+    resolveRefresh(payload());
+
+    const result = await refreshPromise;
+
+    expect(result).toBeNull();
+    expect(mockedStorage.set).not.toHaveBeenCalled();
+    expect(useAuthStore.getState()).toMatchObject({
+      status: 'unauthenticated',
+      accessToken: null,
+      user: null,
+    });
+  });
+
+  it('does not let an older refresh overwrite a newer login session', async () => {
+    useAuthStore.setState({
+      status: 'authenticated',
+      accessToken: 'old-access-token',
+      user: payload().user,
+      memberships: payload().memberships,
+    });
+    mockedStorage.get.mockResolvedValue('stored-refresh-token');
+
+    let resolveRefresh: (value: AuthPayload) => void = () => undefined;
+    mockedApi.refresh.mockImplementation(
+      () =>
+        new Promise<AuthPayload>((resolve) => {
+          resolveRefresh = resolve;
+        }),
+    );
+
+    const refreshPromise = useAuthStore.getState().refreshSession();
+    await vi.waitFor(() => expect(mockedApi.refresh).toHaveBeenCalled());
+
+    const newSession = payload({
+      user: { ...payload().user, id: 'user-2', email: 'new@example.com' },
+      tokens: {
+        ...payload().tokens,
+        accessToken: 'new-access-token',
+        refreshToken: 'new-refresh-token',
+      },
+    });
+    mockedApi.login.mockResolvedValue(newSession);
+    await useAuthStore.getState().login({ email: 'new@example.com', password: 'Password123' });
+
+    resolveRefresh(payload());
+    const result = await refreshPromise;
+
+    expect(result).toBeNull();
+    expect(mockedStorage.set).toHaveBeenCalledTimes(1);
+    expect(mockedStorage.set).toHaveBeenCalledWith('new-refresh-token');
+    expect(useAuthStore.getState()).toMatchObject({
+      status: 'authenticated',
+      accessToken: 'new-access-token',
+      user: { email: 'new@example.com' },
+    });
+  });
 });
 
 describe('logout', () => {

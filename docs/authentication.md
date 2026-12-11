@@ -244,9 +244,14 @@ The password is never passed as a command-line argument and never written to log
   the welcome screen. Network failures show a retryable error on the welcome screen.
 - `refreshSession()` exchanges the stored refresh token for a new access token at any time
   (for example when a protected request returns `401`). It is single-flight: concurrent
-  callers share one `/auth/refresh` request, so the client never replays the same refresh
-  token and accidentally triggers reuse detection. A failed refresh clears the session and
-  returns the user to the welcome screen.
+  callers in the same auth epoch share one `/auth/refresh` request, so the client never
+  replays the same refresh token and accidentally triggers reuse detection. A failed refresh
+  clears the session and returns the user to the welcome screen.
+- Every session transition (login, register, logout, logout-all, restore) bumps a monotonic
+  auth epoch. A refresh captures the epoch when it starts and re-checks it before writing
+  state or secure storage, so a late refresh response can never resurrect a session after
+  logout or overwrite a newer login. SecureStore and in-memory state therefore stay
+  consistent under concurrent 401s.
 - Protected navigation uses Expo Router redirects:
   - `app/index.tsx` redirects by auth status.
   - `(auth)/_layout.tsx` sends authenticated users to `(tabs)`.

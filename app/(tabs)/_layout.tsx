@@ -1,9 +1,21 @@
-import { Tabs } from 'expo-router';
+import { Redirect, Tabs } from 'expo-router';
 import { Home, Layers3 } from 'lucide-react-native';
 
+import { AuthLoadingScreen } from '@/components/auth/auth-loading-screen';
+import { useAuthStore } from '@/lib/auth/store';
 import { colors } from '@/lib/theme';
 
 export default function TabLayout() {
+  const status = useAuthStore((state) => state.status);
+
+  if (status === 'initializing') {
+    return <AuthLoadingScreen />;
+  }
+
+  if (status !== 'authenticated') {
+    return <Redirect href="/(auth)/welcome" />;
+  }
+
   return (
     <Tabs
       screenOptions={{

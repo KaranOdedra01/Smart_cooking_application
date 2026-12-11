@@ -271,3 +271,43 @@ admin console, and audit logs. The end-to-end booking workflow is the priority.
    occurrences with obsolete rules.
 4. **Final occurrence validation** checks both cooking-time overlap and directional travel
    feasibility against authoritative occurrences, not only guards.
+
+## 18. M1.1 authentication foundation
+
+Implemented in M1.1, without starting booking or scheduling work:
+
+- **Global identity vs society role.** `users` stores account identity and status only.
+  `societymemberships` stores `(userId, societyId, role, status)` with a unique compound
+  index. Public registration is strict and always resident; cook and admin identities are
+  provisioned through a controlled operator procedure. A minimal `societies` root model
+  exists so memberships and provisioning reference a real society; M1.2 expands society
+  administration.
+- **Access tokens.** HS256 JWT with `iss`, `aud`, `sub`, `sid`, `jti` and a 15-minute default
+  lifetime. Every authenticated request verifies the claims and then loads the user and
+  session, so revocation and account suspension apply immediately rather than waiting for
+  JWT expiry.
+- **Refresh tokens.** Opaque 48-byte random values, stored only as an HMAC-SHA256 digest
+  keyed by `AUTH_REFRESH_TOKEN_PEPPER`. Every refresh revokes the presented session and
+  creates a replacement session in the same `tokenFamilyId`. Replaying a rotated token
+  revokes the entire family. TTL indexes are cleanup only; expiry is checked against the
+  server clock.
+- **Session records.** One document per issued refresh token retains `revokedAt`,
+  `revokedReason` and `replacedBySessionId` until expiry so reuse detection works. Logout-all
+  revokes every non-revoked session for the user.
+- **Middleware order for society-scoped endpoints.**
+  `authenticate` → `requireSocietyRole(...roles)` → `validateBody` → handler.
+  `requireSocietyRole` reads `X-Society-Id`, validates an active membership and attaches
+  `request.auth.society`. Non-members receive 404; role failures receive 403. There is no
+  global admin bypass.
+- **Rate limits and errors.** In-memory fixed-window limits protect login and registration.
+  All failures use the shared API error envelope; login errors are generic and a dummy
+  Argon2 verification reduces account enumeration timing differences.
+- **Mobile.** Access tokens stay in memory. Refresh tokens use `expo-secure-store` on native
+  platforms and memory only on the web preview. Expo Router guards the `(tabs)` group and
+  restores the session before routing.
+- **Indexes.** Production requires
+  `bun run --filter @smartcook/server db:indexes` during deployment. Tests use a real
+  MongoDB binary through `mongodb-memory-server`.
+
+Deferred beyond M1.1: password reset, email verification, MFA, device management screens,
+society administration screens and invitations, and a shared rate-limit store.

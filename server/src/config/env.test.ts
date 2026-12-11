@@ -8,6 +8,8 @@ const validEnvironment = {
   MONGODB_URI: 'mongodb://127.0.0.1:27017/smartcook?replicaSet=rs0',
   CORS_ORIGINS: 'http://one.test, http://two.test',
   LOG_LEVEL: 'silent',
+  AUTH_ACCESS_TOKEN_SECRET: 'test-only-access-token-secret-0123456789abcdef',
+  AUTH_REFRESH_TOKEN_PEPPER: 'test-only-refresh-token-pepper-0123456789abcdef',
 } satisfies NodeJS.ProcessEnv;
 
 describe('environment validation', () => {
@@ -22,12 +24,43 @@ describe('environment validation', () => {
   it('defaults optional values', () => {
     const environment = parseEnvironment({
       MONGODB_URI: validEnvironment.MONGODB_URI,
+      AUTH_ACCESS_TOKEN_SECRET: validEnvironment.AUTH_ACCESS_TOKEN_SECRET,
+      AUTH_REFRESH_TOKEN_PEPPER: validEnvironment.AUTH_REFRESH_TOKEN_PEPPER,
     });
 
     expect(environment.NODE_ENV).toBe('development');
     expect(environment.PORT).toBe(4001);
     expect(environment.CORS_ORIGINS).toEqual(['*']);
     expect(environment.LOG_LEVEL).toBe('info');
+    expect(environment.AUTH_ACCESS_TOKEN_TTL_SECONDS).toBe(900);
+    expect(environment.AUTH_REFRESH_TOKEN_TTL_SECONDS).toBe(2_592_000);
+    expect(environment.AUTH_LOGIN_RATE_LIMIT_MAX).toBe(10);
+  });
+
+  it('requires strong authentication secrets', () => {
+    expect(() =>
+      parseEnvironment({
+        ...validEnvironment,
+        AUTH_ACCESS_TOKEN_SECRET: 'too-short',
+      }),
+    ).toThrow(/AUTH_ACCESS_TOKEN_SECRET/);
+
+    expect(() =>
+      parseEnvironment({
+        ...validEnvironment,
+        AUTH_REFRESH_TOKEN_PEPPER: undefined,
+      }),
+    ).toThrow(/AUTH_REFRESH_TOKEN_PEPPER/);
+  });
+
+  it('rejects unsafe authentication lifetimes', () => {
+    expect(() =>
+      parseEnvironment({ ...validEnvironment, AUTH_ACCESS_TOKEN_TTL_SECONDS: '30' }),
+    ).toThrow(/AUTH_ACCESS_TOKEN_TTL_SECONDS/);
+
+    expect(() =>
+      parseEnvironment({ ...validEnvironment, AUTH_REFRESH_TOKEN_TTL_SECONDS: '999999999' }),
+    ).toThrow(/AUTH_REFRESH_TOKEN_TTL_SECONDS/);
   });
 
   it('fails clearly when MONGODB_URI is missing', () => {

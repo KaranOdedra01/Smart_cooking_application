@@ -165,7 +165,8 @@ export default function PlatformScreen() {
         </Card>
 
         <AppText variant="caption" tone="subtle" center style={styles.footer}>
-          M0 exposes this blueprint only. Business screens arrive in later milestones.
+          Secure authentication is live. Booking, scheduling and cook availability arrive in later
+          milestones.
         </AppText>
       </ScrollView>
     </SafeAreaView>

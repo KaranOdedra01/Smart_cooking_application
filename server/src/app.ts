@@ -2,18 +2,35 @@ import cors from 'cors';
 import express, { Router, type Express } from 'express';
 import helmet from 'helmet';
 
+import type { AuthConfig } from './auth/types';
 import type { AppLogger } from './lib/logger';
 import { createErrorHandler, createNotFoundHandler } from './middleware/error-handler';
 import { createRequestLogger } from './middleware/request-logger';
+import { createAuthRouter } from './routes/auth';
 import { createHealthHandlers } from './routes/health';
+
+export interface AuthAppDependencies {
+  config: AuthConfig;
+  rateLimits: {
+    windowMs: number;
+    loginMax: number;
+    registerMax: number;
+  };
+}
 
 export interface AppDependencies {
   logger: AppLogger;
   corsOrigins: string[];
   isDatabaseReady: () => boolean;
+  auth?: AuthAppDependencies;
 }
 
-export function createApp({ logger, corsOrigins, isDatabaseReady }: AppDependencies): Express {
+export function createApp({
+  logger,
+  corsOrigins,
+  isDatabaseReady,
+  auth,
+}: AppDependencies): Express {
   const app = express();
   const health = createHealthHandlers(isDatabaseReady);
 
@@ -44,6 +61,9 @@ export function createApp({ logger, corsOrigins, isDatabaseReady }: AppDependenc
   const api = Router();
   api.get('/health/live', health.live);
   api.get('/health/ready', health.ready);
+  if (auth) {
+    api.use('/auth', createAuthRouter(auth));
+  }
   app.use('/api/v1', api);
 
   app.use(createNotFoundHandler());

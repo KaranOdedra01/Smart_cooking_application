@@ -14,6 +14,12 @@ const mongoUriSchema = z
     'MONGODB_URI must start with mongodb:// or mongodb+srv://',
   );
 
+const secretSchema = (name: string) =>
+  z
+    .string({ error: `${name} is required` })
+    .min(32, `${name} must be at least 32 characters`)
+    .refine((value) => value.trim() === value, `${name} must not have surrounding whitespace`);
+
 export const environmentSchema = z
   .object({
     NODE_ENV: z.enum(NODE_ENVIRONMENTS).default('development'),
@@ -35,8 +41,63 @@ export const environmentSchema = z
       )
       .refine((origins) => origins.length > 0, 'CORS_ORIGINS must contain at least one origin'),
     LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
+    AUTH_ACCESS_TOKEN_SECRET: secretSchema('AUTH_ACCESS_TOKEN_SECRET'),
+    AUTH_REFRESH_TOKEN_PEPPER: secretSchema('AUTH_REFRESH_TOKEN_PEPPER'),
+    AUTH_JWT_ISSUER: z.string().trim().min(1).default('smartcook-api'),
+    AUTH_JWT_AUDIENCE: z.string().trim().min(1).default('smartcook-mobile'),
+    AUTH_ACCESS_TOKEN_TTL_SECONDS: z.coerce
+      .number()
+      .int('AUTH_ACCESS_TOKEN_TTL_SECONDS must be an integer')
+      .min(60, 'AUTH_ACCESS_TOKEN_TTL_SECONDS must be at least 60')
+      .max(3600, 'AUTH_ACCESS_TOKEN_TTL_SECONDS must be at most 3600')
+      .default(900),
+    AUTH_REFRESH_TOKEN_TTL_SECONDS: z.coerce
+      .number()
+      .int('AUTH_REFRESH_TOKEN_TTL_SECONDS must be an integer')
+      .min(3600, 'AUTH_REFRESH_TOKEN_TTL_SECONDS must be at least 3600')
+      .max(7_776_000, 'AUTH_REFRESH_TOKEN_TTL_SECONDS must be at most 90 days')
+      .default(2_592_000),
+    AUTH_RATE_LIMIT_WINDOW_SECONDS: z.coerce
+      .number()
+      .int('AUTH_RATE_LIMIT_WINDOW_SECONDS must be an integer')
+      .min(1, 'AUTH_RATE_LIMIT_WINDOW_SECONDS must be at least 1')
+      .max(86_400, 'AUTH_RATE_LIMIT_WINDOW_SECONDS must be at most 86400')
+      .default(60),
+    AUTH_LOGIN_RATE_LIMIT_MAX: z.coerce
+      .number()
+      .int('AUTH_LOGIN_RATE_LIMIT_MAX must be an integer')
+      .min(1, 'AUTH_LOGIN_RATE_LIMIT_MAX must be at least 1')
+      .max(10_000, 'AUTH_LOGIN_RATE_LIMIT_MAX must be at most 10000')
+      .default(10),
+    AUTH_REGISTER_RATE_LIMIT_MAX: z.coerce
+      .number()
+      .int('AUTH_REGISTER_RATE_LIMIT_MAX must be an integer')
+      .min(1, 'AUTH_REGISTER_RATE_LIMIT_MAX must be at least 1')
+      .max(10_000, 'AUTH_REGISTER_RATE_LIMIT_MAX must be at most 10000')
+      .default(5),
   })
   .superRefine((value, context) => {
+    if (value.AUTH_ACCESS_TOKEN_SECRET === value.AUTH_REFRESH_TOKEN_PEPPER) {
+      context.addIssue({
+        code: 'custom',
+        path: ['AUTH_REFRESH_TOKEN_PEPPER'],
+        message: 'AUTH_REFRESH_TOKEN_PEPPER must differ from AUTH_ACCESS_TOKEN_SECRET',
+      });
+    }
+
+    if (
+      value.NODE_ENV === 'production' &&
+      /(replace-with|changeme|example|test-only|verify-)/i.test(
+        `${value.AUTH_ACCESS_TOKEN_SECRET} ${value.AUTH_REFRESH_TOKEN_PEPPER}`,
+      )
+    ) {
+      context.addIssue({
+        code: 'custom',
+        path: ['AUTH_ACCESS_TOKEN_SECRET'],
+        message: 'Authentication secrets must not use placeholder values in production',
+      });
+    }
+
     if (
       value.NODE_ENV === 'production' &&
       /(localhost|127\.0\.0\.1|0\.0\.0\.0)/i.test(value.MONGODB_URI)

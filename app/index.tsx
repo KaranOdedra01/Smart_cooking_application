@@ -1,5 +1,18 @@
 import { Redirect } from 'expo-router';
 
+import { AuthLoadingScreen } from '@/components/auth/auth-loading-screen';
+import { useAuthStore } from '@/lib/auth/store';
+
 export default function Index() {
-  return <Redirect href="/(tabs)" />;
+  const status = useAuthStore((state) => state.status);
+
+  if (status === 'initializing') {
+    return <AuthLoadingScreen />;
+  }
+
+  if (status === 'authenticated') {
+    return <Redirect href="/(tabs)" />;
+  }
+
+  return <Redirect href="/(auth)/welcome" />;
 }

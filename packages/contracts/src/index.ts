@@ -29,3 +29,66 @@ export type HealthStatus = z.infer<typeof healthStatusSchema>;
 export function isApiError(value: unknown): value is ApiError {
   return apiErrorSchema.safeParse(value).success;
 }
+
+export const userStatusSchema = z.enum(['active', 'suspended', 'disabled']);
+export type UserStatus = z.infer<typeof userStatusSchema>;
+
+export const membershipStatusSchema = z.enum(['active', 'pending', 'suspended']);
+export type MembershipStatus = z.infer<typeof membershipStatusSchema>;
+
+export const authUserSchema = z.object({
+  id: z.string(),
+  fullName: z.string(),
+  email: z.string(),
+  status: userStatusSchema,
+  createdAt: z.string(),
+});
+export type AuthUser = z.infer<typeof authUserSchema>;
+
+export const membershipSummarySchema = z.object({
+  id: z.string(),
+  societyId: z.string(),
+  role: roleSchema,
+  status: membershipStatusSchema,
+});
+export type MembershipSummary = z.infer<typeof membershipSummarySchema>;
+
+export const authTokensSchema = z.object({
+  accessToken: z.string(),
+  refreshToken: z.string(),
+  tokenType: z.literal('Bearer'),
+  accessTokenExpiresAt: z.string(),
+  refreshTokenExpiresAt: z.string(),
+});
+export type AuthTokens = z.infer<typeof authTokensSchema>;
+
+export const authPayloadSchema = z.object({
+  user: authUserSchema,
+  memberships: z.array(membershipSummarySchema),
+  tokens: authTokensSchema,
+});
+export type AuthPayload = z.infer<typeof authPayloadSchema>;
+
+export const mePayloadSchema = z.object({
+  user: authUserSchema,
+  memberships: z.array(membershipSummarySchema),
+});
+export type MePayload = z.infer<typeof mePayloadSchema>;
+
+export const successPayloadSchema = z.object({ success: z.literal(true) });
+export type SuccessPayload = z.infer<typeof successPayloadSchema>;
+
+export const logoutAllPayloadSchema = z.object({
+  success: z.literal(true),
+  revokedCount: z.number().int().nonnegative(),
+});
+export type LogoutAllPayload = z.infer<typeof logoutAllPayloadSchema>;
+
+export const AUTH_ROUTES = {
+  register: `${API_PREFIX}/auth/register`,
+  login: `${API_PREFIX}/auth/login`,
+  refresh: `${API_PREFIX}/auth/refresh`,
+  logout: `${API_PREFIX}/auth/logout`,
+  logoutAll: `${API_PREFIX}/auth/logout-all`,
+  me: `${API_PREFIX}/auth/me`,
+} as const;

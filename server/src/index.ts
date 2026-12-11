@@ -28,6 +28,21 @@ async function bootstrap(): Promise<void> {
     logger,
     corsOrigins: environment.CORS_ORIGINS,
     isDatabaseReady,
+    auth: {
+      config: {
+        accessTokenSecret: environment.AUTH_ACCESS_TOKEN_SECRET,
+        refreshTokenPepper: environment.AUTH_REFRESH_TOKEN_PEPPER,
+        issuer: environment.AUTH_JWT_ISSUER,
+        audience: environment.AUTH_JWT_AUDIENCE,
+        accessTokenTtlSeconds: environment.AUTH_ACCESS_TOKEN_TTL_SECONDS,
+        refreshTokenTtlSeconds: environment.AUTH_REFRESH_TOKEN_TTL_SECONDS,
+      },
+      rateLimits: {
+        windowMs: environment.AUTH_RATE_LIMIT_WINDOW_SECONDS * 1000,
+        loginMax: environment.AUTH_LOGIN_RATE_LIMIT_MAX,
+        registerMax: environment.AUTH_REGISTER_RATE_LIMIT_MAX,
+      },
+    },
   });
 
   const server = createServer(app);

@@ -292,6 +292,34 @@ describe('society listing and active selection', () => {
     expect(select.status).toBe(404);
     expect(select.body.error.code).toBe('SOCIETY_NOT_FOUND');
   });
+
+  it('never treats a suspended society as the active society', async () => {
+    const { societyId, admin } = await seedSociety();
+
+    const select = await request(app)
+      .post('/api/v1/societies/active')
+      .set('Authorization', authHeader(admin.accessToken))
+      .send({ societyId });
+    expect(select.status).toBe(200);
+
+    await Society.updateOne({ _id: societyId }, { status: 'suspended' });
+
+    // A stored pointer to a now-suspended society is cleared, not returned.
+    const current = await request(app)
+      .get('/api/v1/societies/active')
+      .set('Authorization', authHeader(admin.accessToken));
+    expect(current.status).toBe(200);
+    expect(current.body.activeSociety).toBeNull();
+    expect(await ActiveSocietySelection.countDocuments()).toBe(0);
+
+    // A suspended society cannot be (re)selected as active.
+    const reselect = await request(app)
+      .post('/api/v1/societies/active')
+      .set('Authorization', authHeader(admin.accessToken))
+      .send({ societyId });
+    expect(reselect.status).toBe(403);
+    expect(reselect.body.error.code).toBe('SOCIETY_SUSPENDED');
+  });
 });
 
 describe('membership management authorization', () => {
@@ -505,6 +533,30 @@ describe('invitations', () => {
 
     const actions = (await AuditLog.find({})).map((entry) => entry.action);
     expect(actions).toContain('membership.invited');
+  });
+
+  it('never exposes a development token when token exposure is disabled (production)', async () => {
+    const { societyId, admin } = await seedSociety();
+    const productionApp = buildTestApp({}, {}, { exposeDevelopmentTokens: false });
+
+    const created = await request(productionApp)
+      .post(`/api/v1/societies/${societyId}/invitations`)
+      .set('Authorization', authHeader(admin.accessToken))
+      .send({ email: 'prod-invitee@example.com', intendedRole: 'resident' });
+
+    expect(created.status).toBe(201);
+    expect(created.body.invitation).not.toHaveProperty('developmentToken');
+
+    // The raw token is still generated and hashed server-side; it is simply not
+    // returned, so a production client cannot build a shareable link.
+    const stored = await Invitation.findOne({ societyId }).select('+tokenHash');
+    expect(stored?.tokenHash).toMatch(/^[a-f0-9]{64}$/);
+
+    const listed = await request(productionApp)
+      .get(`/api/v1/societies/${societyId}/invitations`)
+      .set('Authorization', authHeader(admin.accessToken));
+    expect(listed.status).toBe(200);
+    expect(JSON.stringify(listed.body)).not.toContain('developmentToken');
   });
 
   it('rejects admin invitations from non-admins and self-invites', async () => {

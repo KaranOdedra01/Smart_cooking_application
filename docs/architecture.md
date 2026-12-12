@@ -459,13 +459,16 @@ are still pending.
 - **Token security.** The raw invitation token is never persisted, logged, placed in a query key
   or rendered in production. A `developmentToken` is shown (and a shareable link built) only
   when the server actually returned one and the app is not a production build. The admin can
-  copy the link (Expo Clipboard) or open the native share sheet; the token state is cleared as
-  soon as the invitation is shared or dismissed. Email delivery does not exist, so the UI never
-  claims a message was sent.
+  copy the link (Expo Clipboard) or open the native share sheet; the token state is cleared only
+  when the admin dismisses the panel with **Done**, never before the link has been handed to a
+  copy or share action. Email delivery does not exist, so the UI never claims a message was
+  sent.
 - **Invitation links.** `features/society/invite-link.ts` builds and parses custom-scheme links
   (`<scheme>://society/join?societyId=…&invitationId=…&token=…`) using the configured
-  `expo.scheme`, without a URL polyfill. These are exactly the values the accept endpoint
-  requires.
+  `expo.scheme`, without a URL polyfill. Parsing rejects missing identifiers, short tokens and
+  malformed percent-encoding (returning `null` instead of throwing) so arbitrary pasted or
+  deep-linked input cannot crash the join screen. These are exactly the values the accept
+  endpoint requires.
 - **Acceptance.** `app/society/join.tsx` is reachable before sign-in (the society stack permits
   only the join route unauthenticated). It reads the token from router params or an incoming
   Expo Linking URL, supports pasting the full invitation link as a fallback, and requires
@@ -477,3 +480,13 @@ are still pending.
   (`INVITATION_EXPIRED`, `INVITATION_REVOKED`, `INVITATION_ALREADY_USED`,
   `INVITATION_EMAIL_MISMATCH`, `MEMBERSHIP_EXISTS`, `SOCIETY_*`, `NETWORK_ERROR`, …) are mapped
   to clear copy.
+
+### 20.4 Invitation distribution limitation (current)
+
+Invitation **distribution is not yet a production workflow.** The server only returns a raw
+`developmentToken` outside production; in a production build the create-invitation response
+contains no token and no shareable link is built. No email delivery exists, so there is
+currently no supported way to deliver an invitation to a real invitee in production. The
+invitation UI therefore never claims that a message was sent, and the development-only share
+panel is hidden in production builds. Delivering production invitations requires a new server
+capability (e.g. email delivery) and is explicitly out of scope for M1.3.

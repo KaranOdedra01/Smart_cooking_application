@@ -63,16 +63,30 @@ export function buildInviteLink(link: InvitationLink, scheme: string = INVITE_SC
   return `${scheme}://${INVITE_PATH}?${query}`;
 }
 
-function parseQuery(query: string): Record<string, string> {
+function safeDecode(value: string): string | null {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return null;
+  }
+}
+
+function parseQuery(query: string): Record<string, string> | null {
   const result: Record<string, string> = {};
   for (const pair of query.split('&')) {
     if (!pair) {
       continue;
     }
     const separator = pair.indexOf('=');
-    const key = decodeURIComponent(separator === -1 ? pair : pair.slice(0, separator));
+    const key = safeDecode(separator === -1 ? pair : pair.slice(0, separator));
     const rawValue = separator === -1 ? '' : pair.slice(separator + 1).replace(/\+/g, ' ');
-    result[key] = decodeURIComponent(rawValue);
+    const value = safeDecode(rawValue);
+    // Malformed percent-encoding (e.g. a stray "%") must never throw: the input
+    // can come from a pasted string or an arbitrary incoming deep link.
+    if (key === null || value === null) {
+      return null;
+    }
+    result[key] = value;
   }
   return result;
 }
@@ -106,6 +120,9 @@ export function parseInviteLink(
   }
 
   const params = parseQuery(rest.slice(queryIndex + 1));
+  if (!params) {
+    return null;
+  }
   return normalize({
     societyId: params.societyId ?? null,
     invitationId: params.invitationId ?? null,

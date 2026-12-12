@@ -11,8 +11,10 @@ There is no common kitchen and no centralised food preparation or distribution.
 > authentication, one-time society bootstrap, society-scoped memberships, role-based
 > authorization, email-bound invitations and an append-only audit log are implemented. The
 > mobile app now includes society selection, active-society switching, administrator
-> membership management and invitation management with deep-link acceptance. Email delivery,
-> booking and scheduling are not implemented yet.
+> membership management and invitation management with deep-link acceptance. Email delivery
+> does not exist, so production invitation distribution is not yet operational: outside
+> development the create-invitation response has no token and no shareable link is produced.
+> Booking and scheduling are not implemented yet.
 
 ## Technology stack
 

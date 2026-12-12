@@ -164,7 +164,8 @@ Real-MongoDB integration tests (no mocks) assert:
 
 - Rate limiting for invitations is in-memory fixed-window per IP; a shared store is deferred.
 - No email delivery exists yet; the invitation token is surfaced as `developmentToken` only
-  outside production.
+  outside production. Production invitation distribution is therefore not operational: a
+  production build receives no token and cannot generate a shareable link.
 - Password reset, email verification and MFA are not implemented.
 - There is no standalone audit-log reading API yet; records are written for future
   administrative and compliance tooling.

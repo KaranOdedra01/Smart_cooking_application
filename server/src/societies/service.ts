@@ -137,7 +137,10 @@ async function loadActiveAccess(userId: string, societyId: string): Promise<Soci
   }
 
   const society = await Society.findById(societyId).lean();
-  if (!society || society.status === 'archived') {
+  // Only an active society can ever be resolved as the caller's active society.
+  // A suspended society is rejected here just like an archived one, so a stale
+  // pointer is cleared and a suspended society can never be (re)selected.
+  if (!society || society.status !== 'active') {
     return null;
   }
 

@@ -28,6 +28,7 @@ export const testSocietyConfig = {
 export function buildTestApp(
   configOverrides: Partial<AuthConfig> = {},
   rateLimitOverrides: Partial<TestRateLimits> = {},
+  societyOptions: { exposeDevelopmentTokens?: boolean } = {},
 ): Express {
   return createApp({
     logger: createLogger('silent'),
@@ -45,7 +46,7 @@ export function buildTestApp(
     society: {
       config: testSocietyConfig,
       rateLimits: { windowMs: 60_000, inviteMax: 1000 },
-      exposeDevelopmentTokens: true,
+      exposeDevelopmentTokens: societyOptions.exposeDevelopmentTokens ?? true,
     },
   });
 }

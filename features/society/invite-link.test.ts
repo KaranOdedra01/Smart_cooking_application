@@ -70,6 +70,16 @@ describe('invitation link parsing', () => {
     expect(parseInviteLink('not a link')).toBeNull();
   });
 
+  it('returns null instead of throwing on malformed percent-encoding', () => {
+    expect(
+      parseInviteLink(
+        `${INVITE_SCHEME}://society/join?societyId=${SOCIETY_ID}&invitationId=${INVITATION_ID}&token=%E0%A4%A`,
+      ),
+    ).toBeNull();
+    expect(parseInviteLink(`${INVITE_SCHEME}://society/join?%E0%A4%A=x`)).toBeNull();
+    expect(parseInviteLink(`${INVITE_SCHEME}://society/join?token=%`)).toBeNull();
+  });
+
   it('parses router parameters, including array-valued params', () => {
     expect(
       parseInviteParams({ societyId: SOCIETY_ID, invitationId: INVITATION_ID, token: TOKEN }),

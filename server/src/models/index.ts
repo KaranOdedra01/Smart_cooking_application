@@ -20,6 +20,22 @@ export {
   type BootstrapStateRecord,
 } from './bootstrap-state';
 export {
+  HOUSEHOLD_STATUSES,
+  Household,
+  type HouseholdDocument,
+  type HouseholdRecord,
+  type HouseholdStatus,
+} from './household';
+export {
+  HOUSEHOLD_MEMBER_ROLES,
+  HOUSEHOLD_MEMBER_STATUSES,
+  HouseholdMember,
+  type HouseholdMemberDocument,
+  type HouseholdMemberRecord,
+  type HouseholdMemberRole,
+  type HouseholdMemberStatus,
+} from './household-member';
+export {
   INVITATION_STATUSES,
   Invitation,
   type InvitationDocument,

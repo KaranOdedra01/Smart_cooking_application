@@ -9,6 +9,7 @@ import { createSocietyRateLimiters } from './middleware/rate-limit';
 import { createRequestLogger } from './middleware/request-logger';
 import { createAuthRouter } from './routes/auth';
 import { createHealthHandlers } from './routes/health';
+import { createHouseholdRouter } from './routes/household';
 import { createSocietyRouter } from './routes/society';
 import type { SocietyConfig } from './societies/types';
 
@@ -89,6 +90,7 @@ export function createApp({
         exposeDevelopmentTokens: society.exposeDevelopmentTokens,
       }),
     );
+    api.use('/societies', createHouseholdRouter({ authConfig: auth.config }));
   }
   app.use('/api/v1', api);
 

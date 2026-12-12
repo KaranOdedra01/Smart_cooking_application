@@ -174,3 +174,125 @@ export const SOCIETY_ROUTES = {
   acceptInvitation: (societyId: string, invitationId: string) =>
     `${API_PREFIX}/societies/${societyId}/invitations/${invitationId}/accept`,
 } as const;
+
+export const householdStatusSchema = z.enum(['active', 'archived']);
+export type HouseholdStatus = z.infer<typeof householdStatusSchema>;
+
+export const householdMemberRoleSchema = z.enum(['owner', 'member']);
+export type HouseholdMemberRole = z.infer<typeof householdMemberRoleSchema>;
+
+export const householdMemberStatusSchema = z.enum(['active', 'removed']);
+export type HouseholdMemberStatus = z.infer<typeof householdMemberStatusSchema>;
+
+export const householdViewerRoleSchema = z.enum(['admin', 'owner', 'member']);
+export type HouseholdViewerRole = z.infer<typeof householdViewerRoleSchema>;
+
+export const householdSchema = z.object({
+  id: z.string(),
+  societyId: z.string(),
+  name: z.string(),
+  unitLabel: z.string().nullable(),
+  addressLine: z.string().nullable(),
+  status: householdStatusSchema,
+  createdBy: z.string(),
+  memberCount: z.number().int().nonnegative(),
+  ownerCount: z.number().int().nonnegative(),
+  viewerRole: householdViewerRoleSchema,
+  createdAt: z.string(),
+  updatedAt: z.string(),
+  archivedAt: z.string().nullable(),
+});
+export type Household = z.infer<typeof householdSchema>;
+
+export const householdMemberSchema = z.object({
+  id: z.string(),
+  householdId: z.string(),
+  societyId: z.string(),
+  userId: z.string(),
+  fullName: z.string(),
+  email: z.string(),
+  role: householdMemberRoleSchema,
+  status: householdMemberStatusSchema,
+  joinedAt: z.string().nullable(),
+  createdAt: z.string(),
+});
+export type HouseholdMember = z.infer<typeof householdMemberSchema>;
+
+export const householdListPayloadSchema = z.object({
+  households: z.array(householdSchema),
+});
+export type HouseholdListPayload = z.infer<typeof householdListPayloadSchema>;
+
+export const householdDetailPayloadSchema = z.object({
+  household: householdSchema,
+});
+export type HouseholdDetailPayload = z.infer<typeof householdDetailPayloadSchema>;
+
+export const householdMemberListPayloadSchema = z.object({
+  members: z.array(householdMemberSchema),
+});
+export type HouseholdMemberListPayload = z.infer<typeof householdMemberListPayloadSchema>;
+
+export const householdMemberPayloadSchema = z.object({
+  member: householdMemberSchema,
+});
+export type HouseholdMemberPayload = z.infer<typeof householdMemberPayloadSchema>;
+
+export const householdCreateSchema = z
+  .object({
+    name: z.string().trim().min(2).max(120),
+    unitLabel: z.string().trim().max(60).nullable().optional(),
+    addressLine: z.string().trim().max(240).nullable().optional(),
+  })
+  .strict();
+export type HouseholdCreateInput = z.infer<typeof householdCreateSchema>;
+
+export const householdUpdateSchema = z
+  .object({
+    name: z.string().trim().min(2).max(120).optional(),
+    unitLabel: z.string().trim().max(60).nullable().optional(),
+    addressLine: z.string().trim().max(240).nullable().optional(),
+  })
+  .strict()
+  .refine(
+    (value) =>
+      value.name !== undefined || value.unitLabel !== undefined || value.addressLine !== undefined,
+    { message: 'Provide at least one field to update' },
+  );
+export type HouseholdUpdateInput = z.infer<typeof householdUpdateSchema>;
+
+export const householdArchiveSchema = z
+  .object({ reason: z.string().trim().max(500).optional() })
+  .strict();
+export type HouseholdArchiveInput = z.infer<typeof householdArchiveSchema>;
+
+export const householdMemberAddSchema = z
+  .object({ email: z.string().trim().min(3).max(254).email('Enter a valid email address') })
+  .strict();
+export type HouseholdMemberAddInput = z.infer<typeof householdMemberAddSchema>;
+
+export const householdMemberUpdateSchema = z
+  .object({
+    role: householdMemberRoleSchema,
+    reason: z.string().trim().max(500).optional(),
+  })
+  .strict();
+export type HouseholdMemberUpdateInput = z.infer<typeof householdMemberUpdateSchema>;
+
+export const householdMemberRemoveSchema = z
+  .object({ reason: z.string().trim().max(500).optional() })
+  .strict();
+export type HouseholdMemberRemoveInput = z.infer<typeof householdMemberRemoveSchema>;
+
+export const HOUSEHOLD_ROUTES = {
+  list: (societyId: string) => `${API_PREFIX}/societies/${societyId}/households`,
+  create: (societyId: string) => `${API_PREFIX}/societies/${societyId}/households`,
+  detail: (societyId: string, householdId: string) =>
+    `${API_PREFIX}/societies/${societyId}/households/${householdId}`,
+  archive: (societyId: string, householdId: string) =>
+    `${API_PREFIX}/societies/${societyId}/households/${householdId}/archive`,
+  members: (societyId: string, householdId: string) =>
+    `${API_PREFIX}/societies/${societyId}/households/${householdId}/members`,
+  member: (societyId: string, householdId: string, membershipId: string) =>
+    `${API_PREFIX}/societies/${societyId}/households/${householdId}/members/${membershipId}`,
+} as const;

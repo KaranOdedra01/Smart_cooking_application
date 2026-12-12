@@ -1,4 +1,5 @@
 import type { AuthContext } from '../auth/types';
+import type { HouseholdContext } from '../households/types';
 import type { SocietyContext } from '../societies/types';
 
 declare global {
@@ -6,6 +7,7 @@ declare global {
     interface Request {
       auth?: AuthContext;
       society?: SocietyContext;
+      household?: HouseholdContext;
     }
   }
 }

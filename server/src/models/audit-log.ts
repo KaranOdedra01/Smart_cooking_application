@@ -19,6 +19,12 @@ export const AUDIT_ACTIONS = [
   'membership.removed',
   'society_admin.added',
   'society_admin.removed',
+  'household.created',
+  'household.updated',
+  'household.archived',
+  'household_member.added',
+  'household_member.role_changed',
+  'household_member.removed',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
@@ -28,6 +34,8 @@ export const AUDIT_TARGET_TYPES = [
   'invitation',
   'user',
   'bootstrap',
+  'household',
+  'household_member',
 ] as const;
 export type AuditTargetType = (typeof AUDIT_TARGET_TYPES)[number];
 

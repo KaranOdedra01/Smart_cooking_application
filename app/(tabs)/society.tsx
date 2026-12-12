@@ -2,11 +2,12 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { Building2, CheckCircle2, MapPin, WifiOff } from 'lucide-react-native';
+import { Building2, CheckCircle2, Home, MapPin, WifiOff } from 'lucide-react-native';
 
 import {
   AppText,
   Badge,
+  Button,
   Card,
   EmptyState,
   ErrorState,
@@ -127,6 +128,29 @@ export default function SocietyScreen() {
               )}
             </Card>
 
+            {active ? (
+              <Card
+                title="Households"
+                subtitle="Manage the household a cook will prepare meals for."
+              >
+                <View style={styles.householdRow}>
+                  <View style={styles.activeIcon}>
+                    <Home size={20} color={colors.primary} />
+                  </View>
+                  <AppText variant="body" tone="muted" style={styles.bannerText}>
+                    Set up your household, add the people who live with you and keep your details up
+                    to date.
+                  </AppText>
+                </View>
+                <Button
+                  label="Open households"
+                  variant="secondary"
+                  leftIcon={<Home size={16} color={colors.ink} />}
+                  onPress={() => router.push('/household')}
+                />
+              </Card>
+            ) : null}
+
             {societies.length === 0 ? (
               <EmptyState
                 icon={Building2}
@@ -243,6 +267,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: spacing.xs,
+  },
+  householdRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
   },
   listSection: {
     gap: spacing.md,

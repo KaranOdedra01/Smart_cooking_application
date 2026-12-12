@@ -3,12 +3,22 @@ import { describe, expect, it } from 'vitest';
 import {
   API_PREFIX,
   type ApiError,
+  HOUSEHOLD_ROUTES,
   type HealthStatus,
   SOCIETY_ROUTES,
   SERVICE_NAME,
   activeSocietySchema,
   apiErrorSchema,
   healthStatusSchema,
+  householdCreateSchema,
+  householdDetailPayloadSchema,
+  householdListPayloadSchema,
+  householdMemberAddSchema,
+  householdMemberListPayloadSchema,
+  householdMemberSchema,
+  householdMemberUpdateSchema,
+  householdSchema,
+  householdUpdateSchema,
   invitationListPayloadSchema,
   invitationSchema,
   isApiError,
@@ -153,6 +163,106 @@ describe('society route builders', () => {
     );
     expect(SOCIETY_ROUTES.acceptInvitation('soc_1', 'inv_1')).toBe(
       '/api/v1/societies/soc_1/invitations/inv_1/accept',
+    );
+  });
+});
+
+const household = {
+  id: 'hh_1',
+  societyId: society.id,
+  name: 'Maple House',
+  unitLabel: 'B-402',
+  addressLine: '12 Maple Lane',
+  status: 'active' as const,
+  createdBy: 'usr_1',
+  memberCount: 3,
+  ownerCount: 1,
+  viewerRole: 'owner' as const,
+  createdAt: '2026-01-01T00:00:00.000Z',
+  updatedAt: '2026-01-02T00:00:00.000Z',
+  archivedAt: null,
+};
+
+const householdMember = {
+  id: 'hhm_1',
+  householdId: household.id,
+  societyId: society.id,
+  userId: 'usr_1',
+  fullName: 'Ada Resident',
+  email: 'ada@example.com',
+  role: 'owner' as const,
+  status: 'active' as const,
+  joinedAt: '2026-01-01T00:00:00.000Z',
+  createdAt: '2026-01-01T00:00:00.000Z',
+};
+
+describe('household contracts', () => {
+  it('parses households and rejects unknown statuses', () => {
+    expect(householdSchema.parse(household)).toEqual(household);
+    expect(householdSchema.safeParse({ ...household, status: 'deleted' }).success).toBe(false);
+    expect(householdSchema.safeParse({ ...household, viewerRole: 'cook' }).success).toBe(false);
+  });
+
+  it('parses household members in both roles and statuses', () => {
+    expect(householdMemberSchema.parse(householdMember)).toEqual(householdMember);
+    expect(
+      householdMemberSchema.parse({ ...householdMember, role: 'member', status: 'removed' }),
+    ).toMatchObject({ role: 'member', status: 'removed' });
+    expect(householdMemberSchema.safeParse({ ...householdMember, role: 'admin' }).success).toBe(
+      false,
+    );
+  });
+
+  it('parses household list, detail and member payloads', () => {
+    const list = { households: [household] };
+    expect(householdListPayloadSchema.parse(list)).toEqual(list);
+    const detail = { household };
+    expect(householdDetailPayloadSchema.parse(detail)).toEqual(detail);
+    const members = { members: [householdMember] };
+    expect(householdMemberListPayloadSchema.parse(members)).toEqual(members);
+  });
+
+  it('validates create and update requests and rejects unknown fields', () => {
+    expect(householdCreateSchema.parse({ name: 'Maple House' })).toEqual({ name: 'Maple House' });
+    expect(householdCreateSchema.safeParse({ name: 'A' }).success).toBe(false);
+    expect(householdCreateSchema.safeParse({ name: 'Maple House', tower: 'B' }).success).toBe(
+      false,
+    );
+
+    expect(householdUpdateSchema.parse({ unitLabel: 'B-402' })).toEqual({ unitLabel: 'B-402' });
+    expect(householdUpdateSchema.parse({ unitLabel: null })).toEqual({ unitLabel: null });
+    expect(householdUpdateSchema.safeParse({}).success).toBe(false);
+    expect(householdUpdateSchema.safeParse({ name: 'Maple', extra: true }).success).toBe(false);
+  });
+
+  it('validates member add and update requests strictly', () => {
+    expect(householdMemberAddSchema.parse({ email: 'ada@example.com' })).toEqual({
+      email: 'ada@example.com',
+    });
+    expect(householdMemberAddSchema.safeParse({ email: 'not-an-email' }).success).toBe(false);
+    expect(householdMemberAddSchema.safeParse({ userId: 'usr_1' }).success).toBe(false);
+
+    expect(householdMemberUpdateSchema.parse({ role: 'owner' })).toEqual({ role: 'owner' });
+    expect(householdMemberUpdateSchema.safeParse({ role: 'admin' }).success).toBe(false);
+    expect(householdMemberUpdateSchema.safeParse({ role: 'owner', extra: 1 }).success).toBe(false);
+  });
+});
+
+describe('household route builders', () => {
+  it('builds every household-scoped route', () => {
+    expect(HOUSEHOLD_ROUTES.list('soc_1')).toBe('/api/v1/societies/soc_1/households');
+    expect(HOUSEHOLD_ROUTES.create('soc_1')).toBe('/api/v1/societies/soc_1/households');
+    expect(HOUSEHOLD_ROUTES.detail('soc_1', 'hh_1')).toBe(
+      '/api/v1/societies/soc_1/households/hh_1',
+    );
+    expect(HOUSEHOLD_ROUTES.archive('soc_1', 'hh_1')).toBe(
+      '/api/v1/societies/soc_1/households/hh_1/archive',
+    );
+    expect(HOUSEHOLD_ROUTES.members('soc_1', 'hh_1')).toBe(
+      '/api/v1/societies/soc_1/households/hh_1/members',
+    );
+    expect(HOUSEHOLD_ROUTES.member('soc_1', 'hh_1', 'hhm_1')).toBe(
+      '/api/v1/societies/soc_1/households/hh_1/members/hhm_1',
     );
   });
 });
